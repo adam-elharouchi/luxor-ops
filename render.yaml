@@ -1,0 +1,25 @@
+# Render Blueprint. In Render: New > Blueprint, point it at this repo.
+# Set DATABASE_URL in the dashboard (Supabase pooler URI). SECRET_KEY is
+# generated for you.
+#
+# NOTE: preDeployCommand runs on paid instance types. On the free plan, apply
+# migrations manually instead (see README): run `python migrations/apply.py`
+# locally against the Supabase URL, or paste migrations/*.sql into the
+# Supabase SQL editor.
+services:
+  - type: web
+    name: luxor-ops
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: python migrations/apply.py
+    startCommand: gunicorn wsgi:app
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.12.7"
