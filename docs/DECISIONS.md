@@ -52,3 +52,17 @@ One short entry per significant decision: what was decided, alternatives, why.
 **Decided:** A per-session CSRF token checked by a `before_request` guard on all mutating methods; forms post it as a hidden `_csrf` field.
 **Alternatives:** Flask-WTF (WTForms + CSRF).
 **Why:** Minimal, explainable, no extra framework for the prototype's simple forms. `qualifications` is modelled as its own 1:1 table (per the spec's data model) rather than two columns on `employees`.
+
+### D11 — A vanilla-JS paint grid is the only client-side code
+**Decided:** The availability grid (7 days × 30-min slots) is painted with a small vanilla-JS widget (`app/static/grid.js`): a brush (Available / Preferred / Clear) and pointer events for tap-and-drag, including touch via `elementFromPoint`. On submit the grid is serialized to a hidden field, and the **server compresses contiguous same-state slots into `availability_blocks`** (ranges, not per-slot rows).
+**Alternatives:** A checkbox per slot (no JS, but unusable on a phone); a JS framework.
+**Why:** Painting a grid by touch is the one genuinely interactive thing in the app and can't be done with HTML forms alone. Everything else stays server-rendered + HTMX. Storing ranges keeps the schema small and matches the data model.
+
+### D12 — Availability resolves at read time; time-off is whole-day
+**Decided:** `resolve_availability(employee_id, date)` returns the blocks of the **newest active set covering that date**, minus approved time-off. Submitting a new set marks fully-covered older sets `superseded`; partial overlaps are decided by recency at read time (no range-splitting). Approved time-off is applied at **day granularity**.
+**Alternatives:** Physically split/supersede overlapping sets by date range; subtract partial-day time-off in the resolver.
+**Why:** Read-time resolution is simpler and always correct for "newest wins." Whole-day time-off avoids timezone pitfalls (timestamptz vs. local date) for the prototype; the pure `subtract_intervals` helper is kept and tested for finer logic later. This function is the contract the Phase 3 engine consumes.
+
+### D13 — A weekly pattern + a period range
+**Decided:** The grid captures a recurring **weekly** pattern; `period_type` (weekly/monthly/semester) only sets the set's `effective_from`/`effective_to`. Semester dates come from `app_settings`. `day_of_week` is 0=Monday..6=Sunday (matches Python `date.weekday()` and Monday week starts).
+**Why:** Matches the data model (`availability_blocks` are per-weekday; sets carry date ranges) and keeps one grid UI for all three period options.

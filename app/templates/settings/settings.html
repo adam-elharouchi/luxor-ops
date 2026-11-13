@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Settings · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">Settings</h1>
+    <a href="{{ url_for('settings.coverage') }}" class="text-sm text-indigo-600 hover:underline">Coverage requirements &rarr;</a>
+  </div>
+
+  <!-- Operating hours -->
+  <form method="post" action="{{ url_for('settings.save_hours') }}" class="rounded-lg border border-slate-200 bg-white p-4">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="font-semibold mb-3">Operating hours</h2>
+    <div class="space-y-2">
+      {% for h in hours %}
+      <div class="flex items-center gap-3 text-sm">
+        <span class="w-10 text-slate-500">{{ h.label }}</span>
+        <input type="time" name="open_{{ h.day_of_week }}" value="{{ h.open_time.strftime('%H:%M') if h.open_time else '' }}" class="rounded-md border border-slate-300 px-2 py-1">
+        <span class="text-slate-400">to</span>
+        <input type="time" name="close_{{ h.day_of_week }}" value="{{ h.close_time.strftime('%H:%M') if h.close_time else '' }}" class="rounded-md border border-slate-300 px-2 py-1">
+        <label class="inline-flex items-center gap-1 text-slate-500">
+          <input type="checkbox" name="closed_{{ h.day_of_week }}" {{ 'checked' if not h.open_time }}> closed
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+    <button class="mt-3 rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Save hours</button>
+  </form>
+
+  <!-- Shift rules -->
+  <form method="post" action="{{ url_for('settings.save_rules') }}" class="rounded-lg border border-slate-200 bg-white p-4">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="font-semibold mb-3">Shift rules</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
+      <label>Min shift (h)<input type="number" step="0.5" name="min_shift_hours" value="{{ rules.min_shift_hours }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Max shift (h)<input type="number" step="0.5" name="max_shift_hours" value="{{ rules.max_shift_hours }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Slot (min)<input type="number" name="slot_minutes" value="{{ rules.slot_minutes }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Max days/week<input type="number" name="max_days_per_week" value="{{ rules.max_days_per_week }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Min rest (h)<input type="number" step="0.5" name="min_rest_hours_between_shifts" value="{{ rules.min_rest_hours_between_shifts }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+    </div>
+    <button class="mt-3 rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Save rules</button>
+  </form>
+
+  <!-- Semester & deadline -->
+  <form method="post" action="{{ url_for('settings.save_schedule_settings') }}" class="rounded-lg border border-slate-200 bg-white p-4">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h2 class="font-semibold mb-3">Semester &amp; submission deadline</h2>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <label>Semester start<input type="date" name="semester_start" value="{{ app_settings.semester_start.isoformat() if app_settings.semester_start else '' }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Semester end<input type="date" name="semester_end" value="{{ app_settings.semester_end.isoformat() if app_settings.semester_end else '' }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Deadline day
+        <select name="submission_deadline_dow" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+          {% for d in range(7) %}
+          <option value="{{ d }}" {{ 'selected' if app_settings.submission_deadline_dow == d }}>{{ days[d] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Deadline time<input type="time" name="submission_deadline_time" value="{{ app_settings.submission_deadline_time.strftime('%H:%M') if app_settings.submission_deadline_time else '' }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+    </div>
+    <p class="text-xs text-slate-400 mt-2">Staff submit availability for the following week by this deadline.</p>
+    <button class="mt-3 rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Save</button>
+  </form>
+</div>
+{% endblock %}

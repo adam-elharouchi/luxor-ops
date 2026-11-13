@@ -66,3 +66,31 @@ Dated entries: what was built, what broke, how it was fixed.
 - Real staff roster + who can open/close + max/min hours (type into the Staff
   screen, or send a list to seed).
 - Supabase project + email template for the production magic-link path.
+
+## 2026-11-13 — Phase 2: availability, time-off, owner settings
+
+**Built**
+- `migrations/0003_availability.sql`: operating_hours, shift_rules (single row),
+  coverage_requirements, app_settings (semester + deadline), availability_sets,
+  availability_blocks, time_off.
+- `app/availability/`: pure interval helpers (`intervals.py`), the resolver
+  (`service.py`), the paint grid (`static/grid.js` + template), time-off, and the
+  owner submission dashboard with approve/deny.
+- `app/settings/`: operating hours, shift rules, semester/deadline, and coverage
+  CRUD (owner-only).
+- Nav: staff get Availability + Time off; owner gets Availability + Settings.
+- Seed expanded: operating hours, shift rules, app_settings, 24 coverage rows,
+  6 availability sets (emma + hana intentionally left blank), 2 time-off rows.
+- Tests: `test_intervals.py` (pure subtract/compress/period) and
+  `test_availability.py` (resolver, time-off override, supersede/newest-wins).
+
+**Design notes**
+- The grid widget serializes painted cells to a hidden field; the server
+  compresses them into blocks. Touch drag uses `elementFromPoint` + `touch-action:none`.
+- Resolver = newest active set covering the date, minus whole-day approved
+  time-off. See DECISIONS D11–D13.
+
+**Verification** (local, Docker Postgres + browser)
+- `pytest` green; resolver spot-checks correct (Carla's Monday window, Gabe's
+  approved day-off empty, 6/8 submitted).
+- Availability grid painted and submitted on a mobile viewport.

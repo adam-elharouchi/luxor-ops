@@ -32,12 +32,16 @@ def create_app() -> Flask:
         return {"current_user": current_user(), "csrf_token": csrf_token}
 
     from .auth import bp as auth_bp
+    from .availability import bp as availability_bp
     from .main import bp as main_bp
     from .people import bp as people_bp
+    from .settings import bp as settings_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(people_bp)
+    app.register_blueprint(availability_bp)
+    app.register_blueprint(settings_bp)
 
     for code in (400, 403, 404):
         app.register_error_handler(code, _render_error)

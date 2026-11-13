@@ -17,8 +17,8 @@
     <div class="rounded-lg border border-slate-200 bg-white p-4">
       <h2 class="font-semibold mb-2">Coming next</h2>
       <ul class="text-sm text-slate-500 list-disc pl-5 space-y-1">
-        <li>Availability &amp; time-off (Phase 2)</li>
         <li>Generate schedules (Phase 3)</li>
+        <li>AI schedule explanations (Phase 4)</li>
         <li>Inventory &amp; sales dashboard (Phases 5&ndash;6)</li>
       </ul>
     </div>
@@ -45,8 +45,18 @@
       </div>
     </div>
     {% endif %}
+    <div class="grid grid-cols-2 gap-3">
+      <a href="{{ url_for('availability.my_availability') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
+        <div class="font-medium">My Availability</div>
+        <div class="text-slate-400 text-xs">Submit when you can work</div>
+      </a>
+      <a href="{{ url_for('availability.my_time_off') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
+        <div class="font-medium">Time off</div>
+        <div class="text-slate-400 text-xs">Request days off</div>
+      </a>
+    </div>
     <div class="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-400">
-      My Availability and My Shifts arrive in Phases 2&ndash;3.
+      My Shifts arrive in Phase 3.
     </div>
   </div>
 {% endif %}

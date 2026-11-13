@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Availability · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">Availability</h1>
+    <a href="{{ url_for('settings.settings_home') }}" class="text-sm text-indigo-600 hover:underline">Settings &rarr;</a>
+  </div>
+
+  <!-- Submission status -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-semibold">Week of {{ status.week_start.strftime('%b %d, %Y') }}</h2>
+      {% if app_settings.submission_deadline_dow is not none %}
+      <span class="text-xs text-slate-400">Deadline: {{ day_labels[app_settings.submission_deadline_dow] }}
+        {{ app_settings.submission_deadline_time.strftime('%H:%M') if app_settings.submission_deadline_time else '' }}</span>
+      {% endif %}
+    </div>
+    <table class="w-full text-sm">
+      <tbody>
+        {% for r in status.rows %}
+        <tr class="border-t border-slate-100 first:border-0">
+          <td class="py-2">{{ r.name }}</td>
+          <td class="text-slate-500">{% if r.set %}{{ r.set.period_type }}{% if r.set.note %} · {{ r.set.note }}{% endif %}{% endif %}</td>
+          <td class="text-right">
+            {% if r.submitted %}
+            <span class="text-xs px-2 py-0.5 rounded bg-green-100 text-green-700">submitted</span>
+            {% else %}
+            <span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-700">not submitted</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pending time-off -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <h2 class="font-semibold mb-3">Time-off requests</h2>
+    {% if pending %}
+    <div class="divide-y divide-slate-100">
+      {% for t in pending %}
+      <div class="flex items-center justify-between py-3 text-sm">
+        <div>
+          <div class="font-medium">{{ t.name }}</div>
+          <div class="text-xs text-slate-400">{{ t.start_datetime.strftime('%a %b %d, %H:%M') }} &ndash; {{ t.end_datetime.strftime('%a %b %d, %H:%M') }}{% if t.reason %} · {{ t.reason }}{% endif %}</div>
+        </div>
+        <div class="flex gap-2">
+          <form method="post" action="{{ url_for('availability.approve_time_off', time_off_id=t.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="rounded-md bg-green-600 text-white text-xs px-3 py-1 hover:bg-green-700">Approve</button>
+          </form>
+          <form method="post" action="{{ url_for('availability.deny_time_off', time_off_id=t.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="rounded-md bg-slate-200 text-slate-700 text-xs px-3 py-1 hover:bg-slate-300">Deny</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-400">No pending requests.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

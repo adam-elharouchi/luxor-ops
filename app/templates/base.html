@@ -16,7 +16,11 @@
         <a href="{{ url_for('main.index') }}" class="text-slate-600 hover:text-slate-900">Home</a>
         {% if current_user.role == 'owner' %}
           <a href="{{ url_for('people.staff_list') }}" class="text-slate-600 hover:text-slate-900">Staff</a>
-          <a href="{{ url_for('people.positions_list') }}" class="text-slate-600 hover:text-slate-900">Positions</a>
+          <a href="{{ url_for('availability.dashboard') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
+          <a href="{{ url_for('settings.settings_home') }}" class="text-slate-600 hover:text-slate-900">Settings</a>
+        {% else %}
+          <a href="{{ url_for('availability.my_availability') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
+          <a href="{{ url_for('availability.my_time_off') }}" class="text-slate-600 hover:text-slate-900">Time off</a>
         {% endif %}
         <span class="hidden sm:inline text-slate-300">|</span>
         <span class="hidden sm:inline text-slate-500">{{ current_user.name }}</span>
