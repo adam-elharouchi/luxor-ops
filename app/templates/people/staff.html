@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Staff · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">Staff</h1>
+    <a href="{{ url_for('people.positions_list') }}" class="text-sm text-indigo-600 hover:underline">Manage positions &rarr;</a>
+  </div>
+
+  <!-- Add staff -->
+  <details class="rounded-lg border border-slate-200 bg-white p-4">
+    <summary class="cursor-pointer text-sm font-medium text-slate-700">+ Add staff</summary>
+    <form method="post" action="{{ url_for('people.staff_create') }}" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label class="text-sm">Name
+        <input name="name" required class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="text-sm">Email
+        <input name="email" type="email" required class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="text-sm">Role
+        <select name="role" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+          <option value="staff">staff</option>
+          <option value="owner">owner</option>
+        </select>
+      </label>
+      <label class="text-sm">Hourly rate
+        <input name="hourly_rate" type="number" step="0.25" min="0" value="16.00" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="text-sm">Max hours / week
+        <input name="max_hours_per_week" type="number" min="0" value="25" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <label class="text-sm">Min hours / week <span class="text-slate-400">(optional)</span>
+        <input name="min_hours_per_week" type="number" min="0" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+      </label>
+      <div class="sm:col-span-2">
+        <button class="rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Add</button>
+      </div>
+    </form>
+  </details>
+
+  <!-- Roster -->
+  <div class="rounded-lg border border-slate-200 bg-white overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-400 border-b border-slate-100">
+        <tr>
+          <th class="py-2 px-4 font-medium">Name</th>
+          <th class="font-medium">Positions</th>
+          <th class="font-medium">Open/Close</th>
+          <th class="text-right font-medium">Rate</th>
+          <th class="text-right font-medium">Max h</th>
+          <th class="px-4 font-medium text-right">Edit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in employees %}
+        <tr class="border-t border-slate-100 {{ 'opacity-50' if not e.active }}">
+          <td class="py-2 px-4">
+            <div class="font-medium">{{ e.name }}
+              {% if e.role == 'owner' %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">owner</span>{% endif %}
+              {% if not e.active %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">inactive</span>{% endif %}
+            </div>
+            <div class="text-xs text-slate-400">{{ e.email }}</div>
+          </td>
+          <td class="text-slate-600">{{ e.positions | join(', ') if e.positions else '—' }}</td>
+          <td>
+            {% if e.can_open %}<span class="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700">open</span>{% endif %}
+            {% if e.can_close %}<span class="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
+            {% if not e.can_open and not e.can_close %}<span class="text-slate-300">—</span>{% endif %}
+          </td>
+          <td class="text-right">{% if e.hourly_rate %}${{ '%.2f'|format(e.hourly_rate) }}{% else %}—{% endif %}</td>
+          <td class="text-right text-slate-600">{{ e.max_hours_per_week }}</td>
+          <td class="px-4 text-right whitespace-nowrap">
+            <a href="{{ url_for('people.staff_edit', employee_id=e.id) }}" class="text-indigo-600 hover:underline">edit</a>
+            <form method="post" action="{{ url_for('people.staff_toggle_active', employee_id=e.id) }}" class="inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="ml-2 text-slate-400 hover:text-slate-700">{{ 'reactivate' if not e.active else 'deactivate' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

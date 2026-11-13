@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Seed the database with sample data.
 
-Phase 0 seeds one location and a sample staff roster so the app has something
-real to show and the DB connection is provable end-to-end. Later phases expand
-this into the full cafe from the spec (positions, availability, ~35 menu items,
-~40 ingredients + recipes, 8 weeks of Clover-shaped orders, matching Sling
-timesheets, and a few stock counts with built-in variance).
+Phase 0 seeded a location and staff. Phase 1 adds positions, position
+assignments, and qualifications (can_open / can_close). Later phases expand this
+into the full cafe (menu items, ~40 ingredients + recipes, 8 weeks of
+Clover-shaped orders, matching Sling timesheets, stock counts with variance).
 
 Idempotent: re-running upserts the same rows. Use --reset to wipe first.
 
@@ -21,6 +20,7 @@ import sys
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg.rows import dict_row
 
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -39,6 +39,26 @@ STAFF = [
     ("Hana Park",      "hana@luxorcafe.test",  "staff", 16.50, 15, None),
 ]
 
+POSITIONS = ["Barista", "Cashier"]
+
+# email -> list of position names
+POSITION_ASSIGNMENTS = {
+    "owner@luxorcafe.test": ["Barista", "Cashier"],
+    "aisha@luxorcafe.test": ["Barista"],
+    "ben@luxorcafe.test":   ["Cashier"],
+    "carla@luxorcafe.test": ["Barista", "Cashier"],
+    "diego@luxorcafe.test": ["Barista"],
+    "emma@luxorcafe.test":  ["Barista"],
+    "farah@luxorcafe.test": ["Cashier"],
+    "gabe@luxorcafe.test":  ["Barista", "Cashier"],
+    "hana@luxorcafe.test":  ["Barista"],
+}
+
+# Per spec sample: 3 can_open, 4 can_close (owner excluded from the counts).
+CAN_OPEN = {"diego@luxorcafe.test", "carla@luxorcafe.test", "gabe@luxorcafe.test"}
+CAN_CLOSE = {"carla@luxorcafe.test", "gabe@luxorcafe.test",
+             "aisha@luxorcafe.test", "farah@luxorcafe.test"}
+
 
 def database_url() -> str:
     load_dotenv(PROJECT_ROOT / ".env")
@@ -49,11 +69,15 @@ def database_url() -> str:
 
 
 def reset(cur) -> None:
+    cur.execute("delete from employee_positions")
+    cur.execute("delete from qualifications")
+    cur.execute("delete from positions")
     cur.execute("delete from employees")
     cur.execute("delete from locations")
 
 
 def seed(cur) -> None:
+    # Location
     cur.execute(
         "insert into locations (name) values (%s) on conflict (name) do nothing",
         (LOCATION_NAME,),
@@ -61,6 +85,23 @@ def seed(cur) -> None:
     cur.execute("select id from locations where name = %s", (LOCATION_NAME,))
     location_id = cur.fetchone()["id"]
 
+    # Positions
+    position_ids: dict[str, str] = {}
+    for name in POSITIONS:
+        cur.execute(
+            """
+            insert into positions (location_id, name) values (%s, %s)
+            on conflict (location_id, name) do nothing
+            """,
+            (location_id, name),
+        )
+        cur.execute(
+            "select id from positions where location_id = %s and name = %s",
+            (location_id, name),
+        )
+        position_ids[name] = cur.fetchone()["id"]
+
+    # Employees (+ positions + qualifications)
     for name, email, role, rate, max_h, min_h in STAFF:
         cur.execute(
             """
@@ -74,15 +115,35 @@ def seed(cur) -> None:
                 hourly_rate        = excluded.hourly_rate,
                 max_hours_per_week = excluded.max_hours_per_week,
                 min_hours_per_week = excluded.min_hours_per_week
+            returning id
             """,
             (location_id, name, email, role, rate, max_h, min_h),
+        )
+        employee_id = cur.fetchone()["id"]
+
+        for pos_name in POSITION_ASSIGNMENTS.get(email, []):
+            cur.execute(
+                """
+                insert into employee_positions (employee_id, position_id)
+                values (%s, %s) on conflict do nothing
+                """,
+                (employee_id, position_ids[pos_name]),
+            )
+
+        cur.execute(
+            """
+            insert into qualifications (employee_id, can_open, can_close)
+            values (%s, %s, %s)
+            on conflict (employee_id) do update set
+                can_open  = excluded.can_open,
+                can_close = excluded.can_close
+            """,
+            (employee_id, email in CAN_OPEN, email in CAN_CLOSE),
         )
 
 
 def main(argv: list) -> int:
     do_reset = "--reset" in argv
-    from psycopg.rows import dict_row
-
     with psycopg.connect(database_url(), row_factory=dict_row) as conn:
         with conn.cursor() as cur:
             if do_reset:
@@ -92,9 +153,18 @@ def main(argv: list) -> int:
         conn.commit()
         with conn.cursor() as cur:
             cur.execute("select count(*) as n from employees")
-            n = cur.fetchone()["n"]
+            n_emp = cur.fetchone()["n"]
+            cur.execute("select count(*) as n from positions")
+            n_pos = cur.fetchone()["n"]
+            cur.execute("select count(*) as n from qualifications where can_open")
+            n_open = cur.fetchone()["n"]
+            cur.execute("select count(*) as n from qualifications where can_close")
+            n_close = cur.fetchone()["n"]
 
-    print(f"seed complete: {n} employees in '{LOCATION_NAME}'")
+    print(
+        f"seed complete: {n_emp} employees, {n_pos} positions, "
+        f"{n_open} can_open, {n_close} can_close in '{LOCATION_NAME}'"
+    )
     return 0
 
 

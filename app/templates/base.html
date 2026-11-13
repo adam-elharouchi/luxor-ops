@@ -4,17 +4,44 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Luxor Ops{% endblock %}</title>
-  <!-- Tailwind + HTMX via CDN (per spec: server-rendered, mobile-first) -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/htmx.org@2.0.3"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
   <header class="bg-white border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-      <span class="font-semibold text-lg">Luxor Ops</span>
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <a href="{{ url_for('main.index') }}" class="font-semibold text-lg">Luxor Ops</a>
+      {% if current_user %}
+      <nav class="flex items-center gap-3 text-sm">
+        <a href="{{ url_for('main.index') }}" class="text-slate-600 hover:text-slate-900">Home</a>
+        {% if current_user.role == 'owner' %}
+          <a href="{{ url_for('people.staff_list') }}" class="text-slate-600 hover:text-slate-900">Staff</a>
+          <a href="{{ url_for('people.positions_list') }}" class="text-slate-600 hover:text-slate-900">Positions</a>
+        {% endif %}
+        <span class="hidden sm:inline text-slate-300">|</span>
+        <span class="hidden sm:inline text-slate-500">{{ current_user.name }}</span>
+        <span class="text-xs px-1.5 py-0.5 rounded {{ 'bg-indigo-100 text-indigo-700' if current_user.role == 'owner' else 'bg-slate-100 text-slate-600' }}">{{ current_user.role }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="text-slate-400 hover:text-slate-700">Sign out</button>
+        </form>
+      </nav>
+      {% else %}
       <span class="text-xs text-slate-400">prototype</span>
+      {% endif %}
     </div>
   </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="max-w-4xl mx-auto px-4 pt-4 space-y-2">
+      {% for category, msg in messages %}
+      <div class="rounded-md px-3 py-2 text-sm {{ 'bg-red-50 text-red-700 border border-red-200' if category == 'error' else 'bg-slate-100 text-slate-700 border border-slate-200' }}">{{ msg }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
   <main class="max-w-4xl mx-auto px-4 py-6">
     {% block content %}{% endblock %}
   </main>

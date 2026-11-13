@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto text-center mt-10 space-y-3">
+  <div class="text-5xl font-semibold text-slate-300">{{ code }}</div>
+  <p class="text-slate-600">
+    {% if code == 403 %}You don't have access to that page.
+    {% elif code == 404 %}That page was not found.
+    {% elif code == 400 %}{{ error.description or 'Bad request.' }}
+    {% else %}Something went wrong.{% endif %}
+  </p>
+  <a href="{{ url_for('main.index') }}" class="inline-block text-indigo-600 hover:underline text-sm">Go home</a>
+</div>
+{% endblock %}

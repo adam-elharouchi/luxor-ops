@@ -40,6 +40,21 @@ docker run --name luxor-pg -e POSTGRES_USER=luxor -e POSTGRES_PASSWORD=luxor \
 # DATABASE_URL=postgresql://luxor:luxor@localhost:5432/luxor
 ```
 
+## Tests
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+Database-backed tests skip automatically when `DATABASE_URL` is unreachable.
+
+## Auth (Phase 1)
+Login is a Supabase magic link, verified server-side; the app keeps its own
+session and reads roles from the `employees` table. Accounts are invite-only
+(the owner adds staff by email first). When Supabase is **not** configured in
+development, a dev-login lets you sign in as any employee without email — this is
+hard-disabled in production. Supabase setup (email template + redirect URLs) is
+documented when you provision the project.
+
 ## Deploy (Render + Supabase)
 1. Create a free **Supabase** project. Copy the **Transaction pooler** connection
    string (Project Settings → Database) — that is your `DATABASE_URL`.

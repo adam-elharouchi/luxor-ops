@@ -54,6 +54,17 @@ def query(sql: str, params: Optional[tuple] = None) -> list[dict[str, Any]]:
             return cur.fetchall()
 
 
+def execute(sql: str, params: Optional[tuple] = None) -> list[dict[str, Any]]:
+    """Run a write statement (INSERT/UPDATE/DELETE). The pool commits on a clean
+    exit. Returns rows when the statement has a RETURNING clause, else []."""
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+            if cur.description is None:
+                return []
+            return cur.fetchall()
+
+
 def ping() -> bool:
     """Return True if the database answers a trivial query."""
     if _pool is None:

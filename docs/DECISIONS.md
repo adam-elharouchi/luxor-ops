@@ -33,3 +33,22 @@ One short entry per significant decision: what was decided, alternatives, why.
 **Decided:** Code is written to run on 3.9+ and is deployed on 3.12 (Render `PYTHON_VERSION=3.12.7`).
 **Alternatives:** Block Phase 0 on installing 3.12 locally.
 **Why:** The build machine has no 3.12 and no Homebrew/pyenv to install it cleanly. Nothing in Phase 0 needs 3.12-only syntax, so we proceed and upgrade the local interpreter later (then recreate the venv). OR-Tools (Phase 3) supports 3.9 as well, so this does not block the demo path.
+
+### D7 — Supabase for identity + email only; the app owns the session and roles
+**Decided:** Magic-link login is verified server-side against Supabase (GoTrue); the app then stores the employee in its own signed Flask session and discards Supabase's tokens. **Role** (`owner`/`staff`) is read from the `employees` row, not from Supabase.
+**Alternatives:** Client-side `supabase-js` with Supabase sessions; Supabase roles/RLS as the source of truth.
+**Why:** Keeps the app fully server-rendered (D2) — no JS SDK in the browser — and keeps role an app-domain fact the owner controls. The app talks to Postgres directly, so it has no need to keep Supabase tokens.
+
+### D8 — Development login bypass, hard-disabled in production
+**Decided:** When `FLASK_ENV=development` **and** Supabase is not configured, `/login` offers "sign in as" an existing employee (no email). In `production` it is always off.
+**Alternatives:** Require Supabase email for every login, including local dev.
+**Why:** Supabase's built-in email is rate-limited/test-only. The bypass lets Phase 1 be built, tested, and demoed without email, and is a safe demo fallback. A test asserts it is off in production.
+
+### D9 — Owner-invite accounts, not self-signup
+**Decided:** The owner creates employee rows (name + email). First login binds `auth_user_id` by matching email; an unknown email is denied. First owner comes from the seed (or an `OWNER_EMAIL` for real data).
+**Why:** A cafe roster is a closed list — the owner decides who exists.
+
+### D10 — Lightweight CSRF, no Flask-WTF
+**Decided:** A per-session CSRF token checked by a `before_request` guard on all mutating methods; forms post it as a hidden `_csrf` field.
+**Alternatives:** Flask-WTF (WTForms + CSRF).
+**Why:** Minimal, explainable, no extra framework for the prototype's simple forms. `qualifications` is modelled as its own 1:1 table (per the spec's data model) rather than two columns on `employees`.
