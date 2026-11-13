@@ -84,3 +84,12 @@ One short entry per significant decision: what was decided, alternatives, why.
 ### D17 — Edits via click-to-edit/add → locked; regenerate keeps locked
 **Decided:** Owners add or edit shifts through controls (add-shift form, delete, lock toggle); any manual shift is `locked` + `source='manual'`. Regenerate re-solves everything except locked shifts. Full drag-and-drop is deferred to Phase 7 polish.
 **Why:** Delivers the spec's edit→lock→regenerate outcome reliably without a large drag-drop JS surface. Auto-scheduling targets active `role='staff'`; the owner is excluded from auto-assignment.
+
+### D18 — AI layer: optional, privacy-minimal, logged; assignment stays deterministic
+**Decided:** Two optional Claude-API features gated on `ANTHROPIC_API_KEY` — schedule explanation (auto-generated on generate/regenerate, stored in `schedules.ai_explanation`) and availability-note parsing (proposed time-off the staffer confirms; never auto-saved). The app works fully without a key (quiet fallbacks). Model defaults to `claude-opus-5-5`, overridable via `ANTHROPIC_MODEL`. Every call is wrapped (never breaks the request) and logged to `ai_logs`. Payloads are privacy-minimal: explanation sends **first names + numbers only** (no emails, phones, or pay); parsing sends the note + dates.
+**Alternatives:** Let the AI assign shifts; auto-apply parsed notes; send full employee records.
+**Why:** The solver stays the source of truth and the demo bar ("explanation under each schedule"). Confirm-before-save and minimal payloads respect staff privacy. Logging makes the AI debuggable.
+
+### D19 — Real Luxor roster imported; missing fields are flagged placeholders
+**Decided:** The seed is the real Luxor team (names, emails, phones, Barista/Kitchen Staff positions, Abdel Hassan as owner) from the Sling export. Fields the export doesn't contain — who can open/close, weekly hour caps, and availability — are generated placeholders (clearly labelled) so the scheduler produces a realistic demo immediately.
+**Why:** Lets the demo run on the real team now; the owner corrects open/close, hours, and real availability on the Staff/Availability screens. (Truncated emails were reconstructed to their likely full form and should be verified before enabling real magic-link email login.)

@@ -1,0 +1,21 @@
+{% if not configured %}
+<div class="text-sm text-amber-700 mt-2">AI note-parsing isn't configured (no API key). You can add time off manually under Time off.</div>
+{% elif proposed is none %}
+<div class="text-sm text-amber-700 mt-2">Couldn't read the note this time. You can add time off manually under Time off.</div>
+{% elif proposed|length == 0 %}
+<div class="text-sm text-slate-500 mt-2">No time-off exceptions found in your note.</div>
+{% else %}
+<div class="rounded-lg border border-indigo-200 bg-indigo-50 p-3 space-y-2 mt-2">
+  <div class="text-sm font-medium text-indigo-800">Found {{ proposed|length }} possible exception(s) — review before adding:</div>
+  <ul class="text-sm text-slate-700 space-y-1 list-disc pl-5">
+    {% for p in proposed %}
+    <li>{{ p.start.strftime('%a %b %d, %H:%M') }} &ndash; {{ p.end.strftime('%a %b %d, %H:%M') }}{% if p.reason %} · {{ p.reason }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('availability.confirm_parsed_timeoff') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+    <button class="rounded-md bg-indigo-600 text-white text-sm px-3 py-1.5 hover:bg-indigo-700">Add these as time-off requests</button>
+  </form>
+</div>
+{% endif %}

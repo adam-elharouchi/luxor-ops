@@ -68,6 +68,14 @@
       <textarea name="note" rows="2" placeholder="e.g. No Tuesdays after 3pm during finals, Dec 8 to 19"
                 class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"></textarea>
     </label>
+    <div>
+      <button type="button" class="text-sm text-indigo-600 hover:underline"
+              hx-post="{{ url_for('availability.check_note') }}"
+              hx-include="closest form" hx-target="#note-parsed" hx-swap="innerHTML">
+        Check note for time-off
+      </button>
+      <div id="note-parsed"></div>
+    </div>
 
     <button class="w-full rounded-md bg-indigo-600 text-white text-sm font-medium py-2.5 hover:bg-indigo-700">Submit availability</button>
   </form>

@@ -7,6 +7,7 @@ from flask import flash, redirect, render_template, request, url_for
 
 from . import bp, service as av
 from .intervals import compress_slots, time_to_min
+from ..ai import client as ai_client, parse as ai_parse
 from ..auth.decorators import login_required, owner_required
 from ..auth.session import current_user
 from ..people.service import default_location_id
@@ -101,6 +102,46 @@ def submit_availability():
 
 
 # ---- staff: time off -------------------------------------------------------
+
+@bp.route("/my/availability/check-note", methods=["POST"])
+@login_required
+def check_note():
+    loc = default_location_id()
+    settings = st.get_app_settings(loc)
+    proposed = None
+    if ai_client.is_configured():
+        proposed = ai_parse.parse_note(
+            request.form.get("note", ""),
+            settings.get("semester_start"), settings.get("semester_end"), date.today())
+    proposed_json = None
+    if proposed:
+        proposed_json = json.dumps([
+            {"start": p["start"].isoformat(timespec="minutes"),
+             "end": p["end"].isoformat(timespec="minutes"), "reason": p["reason"]}
+            for p in proposed
+        ])
+    return render_template("availability/_parsed.html",
+                           configured=ai_client.is_configured(),
+                           proposed=proposed, proposed_json=proposed_json)
+
+
+@bp.route("/my/availability/confirm-timeoff", methods=["POST"])
+@login_required
+def confirm_parsed_timeoff():
+    user = current_user()
+    try:
+        items = json.loads(request.form.get("proposed_json") or "[]")
+    except ValueError:
+        items = []
+    n = 0
+    for it in items if isinstance(items, list) else []:
+        s, e = _parse_dt(it.get("start")), _parse_dt(it.get("end"))
+        if s and e and e > s:
+            av.create_time_off(user["employee_id"], s, e, (it.get("reason") or "")[:200])
+            n += 1
+    flash(f"Added {n} time-off request(s) from your note." if n else "Nothing to add.", "info")
+    return redirect(url_for("availability.my_time_off"))
+
 
 @bp.route("/my/time-off")
 @login_required

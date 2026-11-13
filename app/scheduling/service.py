@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 from psycopg.types.json import Json
 
 from .. import db
+from ..ai import explain as ai_explain
 from ..availability import service as avail
 from ..availability.intervals import min_to_time, time_to_min
 from ..settings import service as settings_service
@@ -156,10 +157,43 @@ def _persist_shifts(schedule_id, week_start, result, keep_locked: bool):
                 )
 
 
+def _explain_and_store(schedule_id, result, week_start) -> None:
+    """Generate and store a plain-English explanation (no-op without an API key)."""
+    try:
+        fairness_rows = list(result.fairness.get("per_employee", {}).values())
+        unfilled_rows = [
+            {"label": DAY_LABELS[u.day_of_week],
+             "start": f"{u.start_min // 60:02d}:{u.start_min % 60:02d}",
+             "end": f"{u.end_min // 60:02d}:{u.end_min % 60:02d}",
+             "needed": u.needed, "got": u.got, "reason": u.reason}
+            for u in result.unfilled
+        ]
+        text = ai_explain.explain_schedule(
+            fairness_rows, unfilled_rows, week_start.strftime("%b %d, %Y"), schedule_id=str(schedule_id))
+        if text:
+            db.execute("update schedules set ai_explanation=%s where id=%s::uuid", (text, str(schedule_id)))
+    except Exception:  # noqa: BLE001 — AI must never break generation
+        pass
+
+
+def explain_now(schedule_id):
+    """Manually (re)generate the explanation for an existing schedule."""
+    sched = get_schedule_by_id(schedule_id)
+    if not sched:
+        return None
+    text = ai_explain.explain_schedule(
+        fairness_rows(sched), unfilled_rows(sched),
+        sched["week_start"].strftime("%b %d, %Y"), schedule_id=str(schedule_id))
+    if text:
+        db.execute("update schedules set ai_explanation=%s where id=%s::uuid", (text, str(schedule_id)))
+    return text
+
+
 def generate(location_id, week_start: date):
     result = E.solve(build_engine_input(location_id, week_start, locked=[]))
     schedule_id = _upsert_schedule(location_id, week_start, result)
     _persist_shifts(schedule_id, week_start, result, keep_locked=False)
+    _explain_and_store(schedule_id, result, week_start)
     return schedule_id, result
 
 
@@ -183,6 +217,7 @@ def regenerate(schedule_id):
         (result.status, Json(_summary(result)), schedule_id),
     )
     _persist_shifts(schedule_id, week_start, result, keep_locked=True)
+    _explain_and_store(schedule_id, result, week_start)
     return result
 
 

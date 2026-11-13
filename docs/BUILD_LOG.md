@@ -125,3 +125,31 @@ Dated entries: what was built, what broke, how it was fixed.
 - Sample availability doesn't fully cover demand, so the demo shows genuine gaps
   and an overloaded Gabe — good material for the Phase 4 AI explanation. Real
   staff availability will change the picture.
+
+## 2026-11-13 — Phase 4: AI layer + real roster import
+
+**Built**
+- `migrations/0005_ai.sql`: ai_logs (prompts/responses for debugging).
+- `app/ai/`: client wrapper (`is_configured`, `complete`, logging; model default
+  `claude-opus-5-5`, override `ANTHROPIC_MODEL`), schedule explainer, note parser.
+- Schedule explanation: auto-generated on generate/regenerate when a key is set,
+  stored in `schedules.ai_explanation`, shown in an "AI summary" card with a
+  manual re-explain button; quiet fallback when no key.
+- Note parsing: "Check note for time-off" (HTMX) on My Availability → proposed
+  entries → confirm to create time-off requests (never auto-saved).
+- Real Luxor roster seeded (23 people, Barista/Kitchen Staff, Abdel = owner) with
+  placeholder availability/qualifications/hours (flagged). See DECISIONS D19.
+- Added `anthropic==0.125.0`; `ANTHROPIC_MODEL` env override.
+- Tests (`test_ai.py`): no-key fallback, explanation, note parsing, privacy-minimal
+  payload, ai_logs write — Anthropic SDK mocked.
+
+**Verification** (local)
+- Generate on the real 23-person roster: FEASIBLE, 52 shifts, **0 coverage gaps**,
+  all 22 staff scheduled, ~8s (solver cap trimmed to 8s to stay under the 10s target).
+- AI paths exercised with a mocked client (no key configured here). With no key the
+  UI shows the fallback and nothing breaks.
+
+**Still needs the owner**
+- Set real can_open/can_close, weekly hour caps, and real availability per person
+  (Staff + Availability screens). Verify the reconstructed emails.
+- Add `ANTHROPIC_API_KEY` (+ optional `ANTHROPIC_MODEL`) to see the AI features live.

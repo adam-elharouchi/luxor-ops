@@ -99,7 +99,7 @@ class EngineInput:
     rules: ShiftRules = field(default_factory=ShiftRules)
     locked: list = field(default_factory=list)
     weights: Weights = field(default_factory=Weights)
-    time_limit_seconds: float = 10.0
+    time_limit_seconds: float = 8.0
     random_seed: int = 42
 
 

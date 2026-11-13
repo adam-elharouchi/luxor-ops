@@ -1,0 +1,84 @@
+"""Tests for the AI layer. The Anthropic SDK is mocked (patch client._complete),
+so no key or network is needed. Covers the no-key fallback, explanation, note
+parsing, and privacy-minimal payloads."""
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import pytest
+
+from app import create_app, db
+from app.ai import client as ai_client
+from app.ai import explain as ai_explain
+from app.ai import parse as ai_parse
+
+
+def _app(**cfg):
+    app = create_app()
+    app.config.update(cfg)
+    return app
+
+
+def test_no_key_everything_returns_none():
+    app = _app(ANTHROPIC_API_KEY="")
+    with app.app_context():
+        assert ai_client.is_configured() is False
+        assert ai_client.complete("s", "u", "explain_schedule") is None
+        assert ai_explain.explain_schedule([], [], "wk") is None
+        assert ai_parse.parse_note("No Tuesdays after 3pm", today=date(2026, 11, 1)) is None
+
+
+def test_explain_with_mock(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="test-key")
+    monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "Coverage is met. Gabe is over his target.")
+    with app.app_context():
+        rows = [{"name": "Gabe Thompson", "hours": 35, "target_hours": 16.5,
+                 "opens": 0, "closes": 5, "weekends": 0}]
+        txt = ai_explain.explain_schedule(rows, [], "Nov 16")
+        assert txt and "Gabe" in txt
+
+
+def test_explain_payload_is_privacy_minimal():
+    rows = [{"name": "Gabe Thompson", "hours": 35, "target_hours": 16.5,
+             "opens": 0, "closes": 5, "weekends": 0}]
+    payload = ai_explain.build_payload(rows, [], "Nov 16")
+    assert payload["staff"][0]["name"] == "Gabe"        # first name only
+    assert "Thompson" not in json.dumps(payload)        # no surname leaked
+
+
+def test_parse_with_mock(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="test-key")
+    canned = '[{"start":"2026-12-08T15:00","end":"2026-12-08T23:59","reason":"finals"}]'
+    monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "Sure, here you go: " + canned)
+    with app.app_context():
+        items = ai_parse.parse_note("No Tuesdays after 3pm during finals Dec 8-19",
+                                    today=date(2026, 11, 1))
+        assert items is not None and len(items) == 1
+        assert items[0]["reason"] == "finals"
+        assert items[0]["end"] > items[0]["start"]
+
+
+def test_parse_handles_non_json(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="test-key")
+    monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "sorry, no structured data")
+    with app.app_context():
+        assert ai_parse.parse_note("whatever", today=date(2026, 11, 1)) is None
+
+
+def test_parse_empty_note_returns_empty_list():
+    app = _app(ANTHROPIC_API_KEY="test-key")
+    with app.app_context():
+        assert ai_parse.parse_note("   ") == []
+
+
+def test_ai_call_is_logged(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="test-key")
+    with app.app_context():
+        if not db.ping():
+            pytest.skip("no database")
+        before = db.query("select count(*) as n from ai_logs")[0]["n"]
+        monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "ok")
+        ai_client.complete("s", "u", "explain_schedule")
+        after = db.query("select count(*) as n from ai_logs")[0]["n"]
+        assert after == before + 1

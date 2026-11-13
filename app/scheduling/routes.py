@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from flask import Response, abort, flash, redirect, render_template, request, url_for
 
 from . import bp, service
+from ..ai import client as ai_client
 from ..auth.decorators import login_required, owner_required
 from ..auth.session import current_user
 from ..availability.service import next_monday
@@ -46,6 +47,7 @@ def schedule():
         "schedule": sched,
         "employees": service.schedulable_employees(loc),
         "positions": list_positions(),
+        "ai_configured": ai_client.is_configured(),
     }
     if sched:
         cell = {}
@@ -79,6 +81,20 @@ def regenerate(schedule_id):
         abort(404)
     res = service.regenerate(schedule_id)
     flash(f"Regenerated ({res.status}); locked shifts kept.", "info")
+    return redirect(url_for("scheduling.schedule", week=sched["week_start"].isoformat()))
+
+
+@bp.route("/schedule/<schedule_id>/explain", methods=["POST"])
+@owner_required
+def explain(schedule_id):
+    sched = service.get_schedule_by_id(schedule_id)
+    if not sched:
+        abort(404)
+    if not ai_client.is_configured():
+        flash("AI isn't configured. Add ANTHROPIC_API_KEY to .env to enable explanations.", "error")
+    else:
+        txt = service.explain_now(schedule_id)
+        flash("Explanation updated." if txt else "Couldn't generate an explanation — check the API key.", "info")
     return redirect(url_for("scheduling.schedule", week=sched["week_start"].isoformat()))
 
 

@@ -1,0 +1,65 @@
+"""Thin wrapper over the Anthropic SDK: gating, a single completion call, and
+logging to ai_logs. Kept minimal and version-portable (plain messages.create),
+and fully mockable in tests (patch `_complete`)."""
+from __future__ import annotations
+
+import os
+from typing import Optional
+
+from flask import current_app
+
+from .. import db
+
+DEFAULT_MODEL = "claude-opus-5-5"
+
+
+def is_configured() -> bool:
+    return bool((current_app.config.get("ANTHROPIC_API_KEY") or "").strip())
+
+
+def model_name() -> str:
+    return os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL)
+
+
+def _complete(system: str, user: str, max_tokens: int) -> str:
+    """Make the actual API call and return the text. Tests patch this."""
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=current_app.config["ANTHROPIC_API_KEY"])
+    resp = client.messages.create(
+        model=model_name(),
+        max_tokens=max_tokens,
+        system=system,
+        messages=[{"role": "user", "content": user}],
+    )
+    parts = [b.text for b in resp.content if getattr(b, "type", None) == "text"]
+    return "".join(parts).strip()
+
+
+def complete(system: str, user: str, feature: str, max_tokens: int = 2048,
+             employee_id: Optional[str] = None, schedule_id: Optional[str] = None) -> Optional[str]:
+    """Return the model's text, or None if AI is unconfigured or the call fails.
+    Never raises."""
+    if not is_configured():
+        return None
+    prompt = system + "\n---\n" + user
+    try:
+        text = _complete(system, user, max_tokens)
+        _log(feature, prompt, text, True, None, employee_id, schedule_id)
+        return text
+    except Exception as e:  # noqa: BLE001 — AI must never break the request
+        _log(feature, prompt, None, False, str(e), employee_id, schedule_id)
+        return None
+
+
+def _log(feature, prompt, response, ok, error, employee_id, schedule_id) -> None:
+    try:
+        db.execute(
+            """
+            insert into ai_logs (feature, model, employee_id, schedule_id, prompt, response, ok, error)
+            values (%s, %s, %s::uuid, %s::uuid, %s, %s, %s, %s)
+            """,
+            (feature, model_name(), employee_id, schedule_id, prompt, response, ok, error),
+        )
+    except Exception:  # noqa: BLE001 — logging must never break the request
+        pass
