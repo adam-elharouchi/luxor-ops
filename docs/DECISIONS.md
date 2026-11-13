@@ -66,3 +66,21 @@ One short entry per significant decision: what was decided, alternatives, why.
 ### D13 — A weekly pattern + a period range
 **Decided:** The grid captures a recurring **weekly** pattern; `period_type` (weekly/monthly/semester) only sets the set's `effective_from`/`effective_to`. Semester dates come from `app_settings`. `day_of_week` is 0=Monday..6=Sunday (matches Python `date.weekday()` and Monday week starts).
 **Why:** Matches the data model (`availability_blocks` are per-weekday; sets carry date ranges) and keeps one grid UI for all three period options.
+
+### D14 — Candidate-shift CP-SAT formulation, pure engine behind a DB adapter
+**Decided:** `scheduling/engine.py` is a pure function. It generates candidate shifts (per employee/day/position, every start on the slot grid, every length min→max, fully inside an available window) as booleans, accounts coverage on the 30-min grid, and minimizes a weighted soft objective. `scheduling/service.py` builds inputs from the DB (via the Phase 2 resolver) and persists the result.
+**Alternatives:** Assign per-slot directly; mix DB access into the solver.
+**Why:** Candidate shifts give real, contiguous shifts (not scattered slots) and keep the model compact (~hundreds–low-thousands of vars; the seed solves in <1s). A pure engine is unit-testable (the 8 required invariants) and matches the spec.
+
+### D15 — Coverage and opener/closer are very-high-weight *soft* constraints
+**Decided:** The only hard constraints are structural (≤1 shift/day, max hours, max days, rest, locked shifts). `min_staff` coverage and opener/closer are soft with very high weight; `ideal_staff`, hours-fairness, overstaffing, undesirable-shift balance and the preferred bonus follow in a clear weight hierarchy.
+**Alternatives:** Hard min-coverage / opener-closer constraints.
+**Why:** An empty assignment always satisfies the hard constraints, so the model is never INFEASIBLE — the engine always returns the best partial schedule plus a plain list of gaps and reasons ("never fail silently"). Where coverage/opener/closer *are* satisfiable, the huge weight makes the solver satisfy them, so the invariants still hold.
+
+### D16 — Deterministic solve
+**Decided:** `num_search_workers=1`, a fixed `random_seed`, deterministic model construction (sorted employees/candidates), and a 10-second cap.
+**Why:** The same inputs produce the same schedule — the core property the spec wants us to defend versus an LLM. The cap guarantees a feasible answer even when optimality isn't proven in time.
+
+### D17 — Edits via click-to-edit/add → locked; regenerate keeps locked
+**Decided:** Owners add or edit shifts through controls (add-shift form, delete, lock toggle); any manual shift is `locked` + `source='manual'`. Regenerate re-solves everything except locked shifts. Full drag-and-drop is deferred to Phase 7 polish.
+**Why:** Delivers the spec's edit→lock→regenerate outcome reliably without a large drag-drop JS surface. Auto-scheduling targets active `role='staff'`; the owner is excluded from auto-assignment.

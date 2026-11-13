@@ -94,3 +94,34 @@ Dated entries: what was built, what broke, how it was fixed.
 - `pytest` green; resolver spot-checks correct (Carla's Monday window, Gabe's
   approved day-off empty, 6/8 submitted).
 - Availability grid painted and submitted on a mobile viewport.
+
+## 2026-11-13 — Phase 3: scheduling engine
+
+**Built**
+- `migrations/0004_schedules.sql`: schedules + shifts.
+- `app/scheduling/engine.py`: pure CP-SAT solver (candidate shifts, hard
+  structural constraints, weighted soft objective: coverage, opener/closer,
+  fairness vs. fair-share target, overstaffing, undesirable-shift balance,
+  preferred bonus). Deterministic (1 worker + seed), 10s cap.
+- `app/scheduling/service.py`: builds inputs from the DB via the Phase 2
+  resolver, persists drafts, and handles add/delete/lock, regenerate, publish,
+  coverage view, fairness/unfilled summaries, and CSV export.
+- Owner Schedule UI: week nav, Generate / Regenerate / Publish, employee×day
+  grid, hourly coverage strip (green/amber/red), add/edit/lock shifts, fairness
+  panel, gaps-with-reasons, CSV. Staff "My Shifts".
+- Added `ortools==9.15.6755` (installs with a cp39 wheel — no 3.12 switch needed).
+
+**What broke / fixed**
+- `psycopg-binary` cp39 wheel pinning carried over; OR-Tools 9.15 has a cp39
+  arm64 wheel, so the build stays on Python 3.9.
+
+**Verification** (local, Docker Postgres + browser)
+- `tests/test_engine.py`: all 8 required invariants pass.
+- Generate from seed: OPTIMAL in ~0.6s, 26 shifts; gaps reported with reasons
+  where availability is thin (Emma/Hana submitted none; Tue/Thu mornings short).
+- Full `pytest` green.
+
+**Note on seed realism**
+- Sample availability doesn't fully cover demand, so the demo shows genuine gaps
+  and an overloaded Gabe — good material for the Phase 4 AI explanation. Real
+  staff availability will change the picture.

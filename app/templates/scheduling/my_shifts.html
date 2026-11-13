@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}My Shifts · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto space-y-4">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">My Shifts</h1>
+    <div class="flex items-center gap-2 text-sm">
+      <a href="{{ url_for('scheduling.my_shifts', week=prev_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&larr;</a>
+      <span class="text-slate-600">{{ week.strftime('%b %d') }}</span>
+      <a href="{{ url_for('scheduling.my_shifts', week=next_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&rarr;</a>
+    </div>
+  </div>
+
+  <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+    {% for s in shifts %}
+    <div class="flex items-center justify-between px-4 py-3 text-sm">
+      <div>
+        <div class="font-medium">{{ day_labels[s.start_datetime.weekday()] }} {{ s.start_datetime.strftime('%b %d') }}</div>
+        <div class="text-slate-500">{{ s.start_datetime.strftime('%H:%M') }}–{{ s.end_datetime.strftime('%H:%M') }}{% if s.position_name %} · {{ s.position_name }}{% endif %}</div>
+      </div>
+      <div class="text-xs">
+        {% if s.is_opener %}<span class="px-1.5 py-0.5 rounded bg-green-100 text-green-700">open</span>{% endif %}
+        {% if s.is_closer %}<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="px-4 py-6 text-center text-sm text-slate-400">No published shifts for this week yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

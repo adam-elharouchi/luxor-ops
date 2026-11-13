@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Schedule · Luxor Ops{% endblock %}
+{% block content %}
+{% set wk = week.isoformat() %}
+<div class="space-y-5">
+  <!-- Header + week nav -->
+  <div class="flex items-center justify-between gap-2">
+    <h1 class="text-xl font-semibold">Schedule</h1>
+    <div class="flex items-center gap-2 text-sm">
+      <a href="{{ url_for('scheduling.schedule', week=prev_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&larr;</a>
+      <span class="text-slate-600">Week of {{ week.strftime('%b %d, %Y') }}</span>
+      <a href="{{ url_for('scheduling.schedule', week=next_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&rarr;</a>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4 flex flex-wrap items-center gap-3">
+    {% if schedule %}
+      <span class="text-xs px-2 py-0.5 rounded {{ 'bg-green-100 text-green-700' if schedule.status == 'published' else 'bg-slate-100 text-slate-600' }}">{{ schedule.status }}</span>
+      <span class="text-xs text-slate-400">solver: {{ schedule.solver_status or '—' }}</span>
+      <div class="flex-1"></div>
+      <form method="post" action="{{ url_for('scheduling.regenerate', schedule_id=schedule.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="rounded-md bg-slate-800 text-white text-sm px-3 py-1.5 hover:bg-slate-900">Regenerate</button>
+      </form>
+      <form method="post" action="{{ url_for('scheduling.publish', schedule_id=schedule.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="rounded-md bg-indigo-600 text-white text-sm px-3 py-1.5 hover:bg-indigo-700">Publish</button>
+      </form>
+      <a href="{{ url_for('scheduling.export_csv', schedule_id=schedule.id) }}" class="text-sm text-indigo-600 hover:underline">Export CSV</a>
+    {% else %}
+      <span class="text-sm text-slate-500">No schedule for this week yet.</span>
+      <div class="flex-1"></div>
+      <form method="post" action="{{ url_for('scheduling.generate') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="week" value="{{ wk }}">
+        <button class="rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Generate schedule</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if schedule %}
+  {% if schedule.status != 'published' %}
+  <div class="text-right">
+    <form method="post" action="{{ url_for('scheduling.generate') }}" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="week" value="{{ wk }}">
+      <button class="text-xs text-slate-400 hover:text-slate-700">Regenerate from scratch (discards edits)</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Coverage strip -->
+  <div class="rounded-lg border border-slate-200 bg-white p-4 overflow-x-auto">
+    <h2 class="font-semibold mb-2 text-sm">Coverage by hour <span class="font-normal text-slate-400">(green = ideal, amber = min, red = short)</span></h2>
+    <div class="space-y-1 min-w-[560px]">
+      {% for d in coverage %}
+      <div class="flex items-center gap-1 text-[10px]">
+        <span class="w-8 text-slate-500">{{ d.label }}</span>
+        {% for h in d.hours %}
+        <div class="flex-1 text-center rounded py-0.5
+          {{ 'bg-green-200' if h.color=='green' else 'bg-amber-200' if h.color=='amber' else 'bg-red-300' }}"
+          title="{{ '%02d:00'|format(h.hour) }} — {{ h.filled }} on / min {{ h.req_min }}, ideal {{ h.req_ideal }}">
+          {{ h.filled }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Grid: employees x days -->
+  <div class="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+    <table class="w-full text-sm min-w-[720px]">
+      <thead class="text-left text-slate-400 border-b border-slate-100">
+        <tr>
+          <th class="py-2 px-3 font-medium">Staff</th>
+          {% for d in week_dates %}
+          <th class="font-medium text-center">{{ day_labels[loop.index0] }} <span class="text-slate-300">{{ d.strftime('%m/%d') }}</span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in employees %}
+        <tr class="border-t border-slate-100 align-top">
+          <td class="py-2 px-3 font-medium whitespace-nowrap">{{ e.name }}</td>
+          {% for day in range(7) %}
+          <td class="px-1 py-1 text-center">
+            {% for s in cell.get(e.id|string, {}).get(day, []) %}
+            <div class="rounded bg-indigo-50 border border-indigo-100 px-1 py-1 mb-1 text-xs">
+              <div class="font-medium">{{ s.start_datetime.strftime('%H:%M') }}–{{ s.end_datetime.strftime('%H:%M') }}</div>
+              <div class="text-slate-400">{{ s.position_name or '' }}
+                {% if s.is_opener %}<span class="text-green-700">O</span>{% endif %}
+                {% if s.is_closer %}<span class="text-blue-700">C</span>{% endif %}
+                {% if s.locked %}<span title="locked">🔒</span>{% endif %}
+              </div>
+              <div class="flex justify-center gap-2 mt-0.5">
+                <form method="post" action="{{ url_for('scheduling.toggle_lock', shift_id=s.id) }}">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="week" value="{{ wk }}">
+                  <button class="text-[10px] text-slate-400 hover:text-slate-700">{{ 'unlock' if s.locked else 'lock' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('scheduling.delete_shift', shift_id=s.id) }}">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="week" value="{{ wk }}">
+                  <button class="text-[10px] text-slate-400 hover:text-red-600">×</button>
+                </form>
+              </div>
+            </div>
+            {% endfor %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Add shift -->
+  <details class="rounded-lg border border-slate-200 bg-white p-4">
+    <summary class="cursor-pointer text-sm font-medium text-slate-700">+ Add / edit a shift (locks it)</summary>
+    <form method="post" action="{{ url_for('scheduling.add_shift', schedule_id=schedule.id) }}" class="mt-3 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end text-sm">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label class="col-span-2 sm:col-span-1">Staff
+        <select name="employee_id" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+          {% for e in employees %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Day
+        <select name="day_of_week" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+          {% for d in range(7) %}<option value="{{ d }}">{{ day_labels[d] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Start<input type="time" name="start_time" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>End<input type="time" name="end_time" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Position
+        <select name="position_id" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+          <option value="">—</option>
+          {% for p in positions %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="rounded-md bg-indigo-600 text-white px-3 py-1.5 hover:bg-indigo-700">Add</button>
+    </form>
+  </details>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <!-- Fairness -->
+    <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 class="font-semibold mb-2 text-sm">Fairness</h2>
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-400"><tr><th class="font-medium">Staff</th><th class="text-right font-medium">Hours</th><th class="text-right font-medium">Target</th><th class="text-right font-medium">O/C/Wk</th></tr></thead>
+        <tbody>
+          {% for r in fairness %}
+          <tr class="border-t border-slate-100">
+            <td class="py-1">{{ r.name }}</td>
+            <td class="text-right {{ 'text-amber-600 font-medium' if r.hours > r.target_hours + 8 }}">{{ r.hours }}</td>
+            <td class="text-right text-slate-400">{{ r.target_hours }}</td>
+            <td class="text-right text-slate-500">{{ r.opens }}/{{ r.closes }}/{{ r.weekends }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Unfilled -->
+    <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 class="font-semibold mb-2 text-sm">Gaps ({{ unfilled|length }})</h2>
+      {% if unfilled %}
+      <div class="space-y-1 max-h-64 overflow-y-auto text-sm">
+        {% for u in unfilled %}
+        <div class="flex justify-between gap-2 border-b border-slate-50 py-1">
+          <span>{{ u.label }} {{ u.start }}–{{ u.end }}</span>
+          <span class="text-slate-400 text-xs">{{ u.got }}/{{ u.needed }} · {{ u.reason }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="text-sm text-green-700">All coverage met. 🎉</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
