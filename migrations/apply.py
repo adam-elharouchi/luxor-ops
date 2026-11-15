@@ -52,7 +52,9 @@ def main(argv: list) -> int:
     status_only = "--status" in argv
     files = migration_files()
 
-    with psycopg.connect(database_url()) as conn:
+    # prepare_threshold=None disables server-side prepared statements so this
+    # runner works through a transaction-mode pooler (e.g. the Supabase pooler).
+    with psycopg.connect(database_url(), prepare_threshold=None) as conn:
         applied = applied_versions(conn)
         pending = [f for f in files if f.name not in applied]
 

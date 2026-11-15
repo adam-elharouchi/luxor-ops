@@ -540,7 +540,11 @@ def seed(cur) -> None:
 
 def main(argv: list) -> int:
     do_reset = "--reset" in argv
-    with psycopg.connect(database_url(), row_factory=dict_row) as conn:
+    # prepare_threshold=None disables server-side prepared statements so the
+    # seeder works through a transaction-mode pooler (e.g. the Supabase pooler).
+    with psycopg.connect(
+        database_url(), row_factory=dict_row, prepare_threshold=None
+    ) as conn:
         with conn.cursor() as cur:
             if do_reset:
                 print("resetting seeded tables ...")
