@@ -27,7 +27,9 @@ def init_pool(database_url: str) -> None:
             min_size=1,
             max_size=5,
             open=False,
-            kwargs={"row_factory": dict_row},
+            # prepare_threshold=None disables server-side prepared statements so the
+            # app works through a transaction-mode pooler (e.g. the Supabase pooler).
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
         )
         _pool.open()
 
