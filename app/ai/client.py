@@ -18,7 +18,8 @@ from flask import current_app
 from .. import db
 
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
-DEFAULT_GEMINI_MODEL = "gemini-2.0-flash"
+# "-latest" alias so Google's periodic model retirements don't break us.
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
 
 
 def _provider() -> Optional[str]:
@@ -70,7 +71,14 @@ def _complete_gemini(system: str, user: str, max_tokens: int) -> str:
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {"maxOutputTokens": max_tokens},
+        "generationConfig": {
+            "maxOutputTokens": max_tokens,
+            # These are short formatting/extraction tasks, not reasoning tasks.
+            # gemini-flash-latest is a "thinking" model that will otherwise spend
+            # the whole token budget on thoughts; disabling it keeps flash fast
+            # and the output intact. Ignored by non-thinking models.
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
     }
     resp = requests.post(
         url,
@@ -79,7 +87,7 @@ def _complete_gemini(system: str, user: str, max_tokens: int) -> str:
             "Content-Type": "application/json",
         },
         json=body,
-        timeout=30,
+        timeout=60,
     )
     resp.raise_for_status()
     cands = resp.json().get("candidates", [])

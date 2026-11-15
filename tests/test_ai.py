@@ -21,7 +21,7 @@ def _app(**cfg):
 
 
 def test_no_key_everything_returns_none():
-    app = _app(ANTHROPIC_API_KEY="")
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="")
     with app.app_context():
         assert ai_client.is_configured() is False
         assert ai_client.complete("s", "u", "explain_schedule") is None
@@ -45,7 +45,7 @@ def test_gemini_provider_parses_rest_response(monkeypatch):
     monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResp())
     with app.app_context():
         assert ai_client.is_configured() is True
-        assert ai_client.model_name() == "gemini-2.0-flash"
+        assert ai_client.model_name() == "gemini-flash-latest"
         assert ai_client._complete("s", "u", 100) == "Coverage is met."
 
 
