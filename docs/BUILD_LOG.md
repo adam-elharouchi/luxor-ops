@@ -153,3 +153,33 @@ Dated entries: what was built, what broke, how it was fixed.
 - Set real can_open/can_close, weekly hour caps, and real availability per person
   (Staff + Availability screens). Verify the reconstructed emails.
 - Add `ANTHROPIC_API_KEY` (+ optional `ANTHROPIC_MODEL`) to see the AI features live.
+
+## 2026-11-15 — Phase 5: inventory
+
+**Built**
+- `migrations/0006_inventory.sql`: ingredients (+storage_area), menu_items,
+  recipes, stock_counts, deliveries, and sales_orders + sales_line_items
+  (the sales tables inventory reads from; importer/dashboard are Phase 6).
+- `app/inventory/calc.py` (pure math) + `service.py` (DB) + `routes.py`.
+- Screens: Ingredients (status badges + add/edit), Recipes (per menu item),
+  mobile Count (grouped by storage area), Delivery, Reorder list, Variance report.
+- Seed: ~33 menu items, ~33 ingredients, 62 recipe lines, 8 weeks of
+  Clover-shaped orders (~2,700 orders / ~4,500 line items, deterministic), and
+  stock counts engineered so variance and the reorder list are non-empty.
+- Tests (`test_inventory.py`): usage, estimated stock, variance (units + $),
+  reorder qty, and status thresholds.
+
+**Design notes**
+- Count/delivery model chosen so the recent count lands at a realistic level and
+  the count-math gap equals the intended shrinkage (milk + pastries over-used).
+- Status 3-tier (reorder / low = ≤ half par / ok); see DECISIONS D20–D21.
+
+**Verification** (local)
+- Reorder list: 6 items (Oat Milk, Cream Cheese, Granola, Hazelnut Syrup,
+  Avocado, Almond Croissants). Variance top-of-list: Whole Milk ~$60, Croissants
+  ~$29, Espresso ~$19, Muffins ~$12 — the "milk and pastries over-used" story.
+- Full `pytest` green.
+
+**Still needs the owner**
+- Real menu, recipes, and suppliers (spec open question #5) to replace the sample
+  inventory; everything else stays the same.

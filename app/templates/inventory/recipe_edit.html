@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ mi.name }} recipe · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto space-y-4">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">{{ mi.name }}</h1>
+    <a href="{{ url_for('inventory.recipes') }}" class="text-sm text-slate-500 hover:underline">&larr; Recipes</a>
+  </div>
+
+  <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+    {% for l in lines %}
+    <div class="flex items-center justify-between px-4 py-2.5 text-sm">
+      <span>{{ l.name }}</span>
+      <div class="flex items-center gap-3">
+        <span class="text-slate-500">{{ l.quantity }} {{ l.unit }}</span>
+        <form method="post" action="{{ url_for('inventory.recipe_delete', menu_item_id=mi.id, recipe_id=l.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="text-xs text-slate-400 hover:text-red-600">remove</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="px-4 py-3 text-sm text-slate-400">No ingredients yet.</div>
+    {% endfor %}
+  </div>
+
+  <form method="post" action="{{ url_for('inventory.recipe_add', menu_item_id=mi.id) }}"
+        class="rounded-lg border border-slate-200 bg-white p-4 flex items-end gap-2 text-sm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="flex-1">Ingredient
+      <select name="ingredient_id" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+        {% for i in ingredients %}<option value="{{ i.id }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}
+      </select>
+    </label>
+    <label>Qty per unit<input name="quantity" type="number" step="0.0001" value="1" class="mt-1 w-24 rounded-md border border-slate-300 px-2 py-1"></label>
+    <button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Add</button>
+  </form>
+</div>
+{% endblock %}

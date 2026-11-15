@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import os
 import pathlib
+import random
 import sys
+import uuid
+from datetime import datetime, timedelta
 
 import psycopg
 from dotenv import load_dotenv
@@ -138,6 +141,232 @@ TIME_OFF = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# Inventory + sales sample data (menu, ingredients, recipes, 8 weeks of orders).
+# Sample only — replace with Luxor's real menu, recipes, and suppliers.
+# ---------------------------------------------------------------------------
+
+# name, unit, unit_cost ($/unit), par_level, reorder_point, supplier, storage_area
+INGREDIENTS = [
+    ("Espresso Beans", "oz", 0.55, 640, 240, "Counter Culture", "Dry Storage"),
+    ("Drip Coffee Grounds", "oz", 0.35, 480, 160, "Counter Culture", "Dry Storage"),
+    ("Whole Milk", "oz", 0.045, 2560, 1024, "Local Dairy", "Walk-in"),
+    ("Oat Milk", "oz", 0.09, 1280, 512, "Oatly", "Walk-in"),
+    ("Almond Milk", "oz", 0.08, 640, 256, "Califia", "Walk-in"),
+    ("Heavy Cream", "oz", 0.10, 320, 128, "Local Dairy", "Walk-in"),
+    ("Matcha Powder", "g", 0.20, 500, 200, "Ippodo", "Dry Storage"),
+    ("Chai Concentrate", "oz", 0.12, 320, 128, "Oregon Chai", "Walk-in"),
+    ("Cocoa Powder", "g", 0.03, 2000, 800, "Ghirardelli", "Dry Storage"),
+    ("Vanilla Syrup", "oz", 0.08, 320, 128, "Monin", "Dry Storage"),
+    ("Caramel Syrup", "oz", 0.08, 320, 128, "Monin", "Dry Storage"),
+    ("Hazelnut Syrup", "oz", 0.08, 160, 64, "Monin", "Dry Storage"),
+    ("Loose Tea", "g", 0.10, 500, 200, "Rishi", "Dry Storage"),
+    ("Sugar", "g", 0.002, 10000, 4000, "Domino", "Dry Storage"),
+    ("Ice", "oz", 0.005, 5000, 2000, "In-house", "Walk-in"),
+    ("Croissants", "each", 0.85, 120, 40, "Iggy's", "Pastry Case"),
+    ("Pain au Chocolat", "each", 0.95, 80, 30, "Iggy's", "Pastry Case"),
+    ("Almond Croissants", "each", 1.10, 60, 24, "Iggy's", "Pastry Case"),
+    ("Muffins", "each", 0.70, 100, 36, "Iggy's", "Pastry Case"),
+    ("Scones", "each", 0.75, 60, 24, "Iggy's", "Pastry Case"),
+    ("Cookies", "each", 0.40, 150, 60, "In-house", "Pastry Case"),
+    ("Brownies", "each", 0.60, 80, 30, "In-house", "Pastry Case"),
+    ("Bagels", "each", 0.45, 120, 48, "Bagel Co", "Freezer"),
+    ("Cream Cheese", "oz", 0.09, 320, 128, "Local Dairy", "Walk-in"),
+    ("Bread Slices", "each", 0.20, 400, 160, "When Pigs Fly", "Freezer"),
+    ("Avocado", "each", 0.80, 80, 30, "Produce Co", "Walk-in"),
+    ("Eggs", "each", 0.25, 360, 144, "Local Farm", "Walk-in"),
+    ("Turkey Slices", "oz", 0.30, 320, 128, "Boar's Head", "Walk-in"),
+    ("Cheese Slices", "each", 0.15, 400, 160, "Local Dairy", "Walk-in"),
+    ("Greek Yogurt", "oz", 0.07, 480, 192, "Fage", "Walk-in"),
+    ("Granola", "oz", 0.10, 320, 128, "In-house", "Dry Storage"),
+    ("Mixed Berries", "oz", 0.25, 240, 96, "Produce Co", "Walk-in"),
+    ("Bottled Water", "each", 0.30, 200, 80, "Poland Spring", "Dry Storage"),
+]
+
+# name, clover_item_id, price_cents
+MENU_ITEMS = [
+    ("Espresso", "m-espresso", 325), ("Double Espresso", "m-dbl-espresso", 375),
+    ("Americano", "m-americano", 375), ("Latte", "m-latte", 495),
+    ("Cappuccino", "m-cappuccino", 475), ("Flat White", "m-flatwhite", 495),
+    ("Cortado", "m-cortado", 425), ("Macchiato", "m-macchiato", 375),
+    ("Mocha", "m-mocha", 545), ("Caramel Latte", "m-caramel-latte", 545),
+    ("Vanilla Latte", "m-vanilla-latte", 545), ("Hazelnut Latte", "m-hazelnut-latte", 545),
+    ("Cold Brew", "m-coldbrew", 475), ("Iced Latte", "m-iced-latte", 525),
+    ("Drip Coffee", "m-drip", 295), ("Chai Latte", "m-chai", 495),
+    ("Matcha Latte", "m-matcha", 525), ("Hot Chocolate", "m-hotchoc", 425),
+    ("Hot Tea", "m-tea", 350), ("Iced Tea", "m-iced-tea", 375),
+    ("Croissant", "m-croissant", 395), ("Pain au Chocolat", "m-pain-choc", 425),
+    ("Almond Croissant", "m-almond-croissant", 495), ("Muffin", "m-muffin", 375),
+    ("Scone", "m-scone", 375), ("Cookie", "m-cookie", 295),
+    ("Brownie", "m-brownie", 350), ("Bagel with Cream Cheese", "m-bagel", 425),
+    ("Avocado Toast", "m-avo-toast", 895), ("Breakfast Sandwich", "m-breakfast-sando", 795),
+    ("Turkey Sandwich", "m-turkey-sando", 925), ("Yogurt Parfait", "m-parfait", 625),
+    ("Bottled Water", "m-water", 250),
+]
+
+# clover_item_id -> [(ingredient_name, qty_per_unit)]
+RECIPES = {
+    "m-espresso": [("Espresso Beans", 0.33)],
+    "m-dbl-espresso": [("Espresso Beans", 0.66)],
+    "m-americano": [("Espresso Beans", 0.66)],
+    "m-latte": [("Espresso Beans", 0.5), ("Whole Milk", 8)],
+    "m-cappuccino": [("Espresso Beans", 0.5), ("Whole Milk", 5)],
+    "m-flatwhite": [("Espresso Beans", 0.66), ("Whole Milk", 5)],
+    "m-cortado": [("Espresso Beans", 0.5), ("Whole Milk", 2)],
+    "m-macchiato": [("Espresso Beans", 0.5), ("Whole Milk", 1)],
+    "m-mocha": [("Espresso Beans", 0.5), ("Whole Milk", 8), ("Cocoa Powder", 15)],
+    "m-caramel-latte": [("Espresso Beans", 0.5), ("Whole Milk", 8), ("Caramel Syrup", 1)],
+    "m-vanilla-latte": [("Espresso Beans", 0.5), ("Whole Milk", 8), ("Vanilla Syrup", 1)],
+    "m-hazelnut-latte": [("Espresso Beans", 0.5), ("Whole Milk", 8), ("Hazelnut Syrup", 1)],
+    "m-coldbrew": [("Drip Coffee Grounds", 1.5), ("Ice", 8)],
+    "m-iced-latte": [("Espresso Beans", 0.5), ("Whole Milk", 6), ("Ice", 6)],
+    "m-drip": [("Drip Coffee Grounds", 0.8)],
+    "m-chai": [("Chai Concentrate", 4), ("Whole Milk", 6)],
+    "m-matcha": [("Matcha Powder", 4), ("Whole Milk", 8)],
+    "m-hotchoc": [("Cocoa Powder", 20), ("Whole Milk", 10)],
+    "m-tea": [("Loose Tea", 5)],
+    "m-iced-tea": [("Loose Tea", 5), ("Ice", 8)],
+    "m-croissant": [("Croissants", 1)],
+    "m-pain-choc": [("Pain au Chocolat", 1)],
+    "m-almond-croissant": [("Almond Croissants", 1)],
+    "m-muffin": [("Muffins", 1)],
+    "m-scone": [("Scones", 1)],
+    "m-cookie": [("Cookies", 1)],
+    "m-brownie": [("Brownies", 1)],
+    "m-bagel": [("Bagels", 1), ("Cream Cheese", 2)],
+    "m-avo-toast": [("Bread Slices", 2), ("Avocado", 1), ("Eggs", 1)],
+    "m-breakfast-sando": [("Bagels", 1), ("Eggs", 2), ("Cheese Slices", 1)],
+    "m-turkey-sando": [("Bread Slices", 2), ("Turkey Slices", 4), ("Cheese Slices", 1)],
+    "m-parfait": [("Greek Yogurt", 8), ("Granola", 2), ("Mixed Berries", 3)],
+    "m-water": [("Bottled Water", 1)],
+}
+
+# Relative popularity for order generation.
+POPULARITY = {
+    "m-latte": 20, "m-drip": 16, "m-cappuccino": 12, "m-croissant": 12, "m-americano": 9,
+    "m-iced-latte": 9, "m-cookie": 8, "m-muffin": 8, "m-cold-brew": 7, "m-coldbrew": 7,
+    "m-mocha": 6, "m-vanilla-latte": 6, "m-caramel-latte": 6, "m-chai": 5, "m-matcha": 5,
+    "m-flatwhite": 5, "m-bagel": 5, "m-espresso": 4, "m-cortado": 4, "m-pain-choc": 5,
+    "m-almond-croissant": 4, "m-scone": 4, "m-brownie": 4, "m-hotchoc": 3, "m-tea": 3,
+    "m-iced-tea": 3, "m-avo-toast": 4, "m-breakfast-sando": 4, "m-turkey-sando": 3,
+    "m-parfait": 3, "m-water": 4, "m-macchiato": 2, "m-dbl-espresso": 3, "m-hazelnut-latte": 3,
+}
+
+WEEKDAY_HOURS = {7: 4, 8: 10, 9: 9, 10: 5, 11: 5, 12: 8, 13: 7, 14: 4, 15: 3, 16: 3, 17: 3, 18: 2}
+WEEKEND_HOURS = {8: 5, 9: 8, 10: 10, 11: 9, 12: 7, 13: 5, 14: 4, 15: 4, 16: 3}
+ORDERS_BASE = 0.8
+
+# Ingredients the demo shows as over-used (bigger positive variance).
+SHRINK_TARGETS = {"Whole Milk", "Oat Milk", "Croissants", "Muffins", "Cookies"}
+# Ingredients the demo shows below reorder point (so the reorder list isn't empty).
+LOW_STOCK = {"Oat Milk", "Almond Croissants", "Avocado", "Hazelnut Syrup", "Cream Cheese", "Granola"}
+
+
+def seed_inventory(cur, location_id, emp_ids) -> None:
+    if _count(cur, "ingredients") > 0:
+        return  # already seeded
+
+    ing: dict = {}  # name -> (id, par, unit_cost, reorder)
+    for name, unit, cost, par, reorder, supplier, area in INGREDIENTS:
+        cur.execute(
+            "insert into ingredients (location_id, name, unit, unit_cost, par_level, reorder_point, supplier, storage_area)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s) returning id",
+            (location_id, name, unit, cost, par, reorder, supplier, area))
+        ing[name] = (cur.fetchone()["id"], float(par), float(cost), float(reorder))
+
+    mi: dict = {}  # clover_item_id -> id
+    for name, cid, price in MENU_ITEMS:
+        cur.execute(
+            "insert into menu_items (location_id, name, clover_item_id, price_cents) values (%s, %s, %s, %s) returning id",
+            (location_id, name, cid, price))
+        mi[cid] = cur.fetchone()["id"]
+
+    for cid, lines in RECIPES.items():
+        for ing_name, qty in lines:
+            if ing_name in ing:
+                cur.execute(
+                    "insert into recipes (menu_item_id, ingredient_id, quantity) values (%s, %s, %s)"
+                    " on conflict do nothing",
+                    (mi[cid], ing[ing_name][0], qty))
+
+    # 8 weeks of Clover-shaped orders (deterministic).
+    random.seed(42)
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    start_day = today - timedelta(days=56)
+    menu_ids = [m[1] for m in MENU_ITEMS]
+    prices = {m[1]: m[2] for m in MENU_ITEMS}
+    names = {m[1]: m[0] for m in MENU_ITEMS}
+    weights = [POPULARITY.get(cid, 3) for cid in menu_ids]
+
+    orders, line_rows = [], []
+    seq = 0
+    for d in range(56):
+        day = start_day + timedelta(days=d)
+        hours = WEEKEND_HOURS if day.weekday() >= 5 else WEEKDAY_HOURS
+        for hour, hw in hours.items():
+            n = int(round(hw * ORDERS_BASE * random.uniform(0.7, 1.3)))
+            for _ in range(n):
+                seq += 1
+                oid = uuid.uuid4()
+                n_items = random.choices([1, 2, 3], weights=[0.5, 0.35, 0.15])[0]
+                total = 0
+                for cid in random.choices(menu_ids, weights=weights, k=n_items):
+                    qty = 1 if random.random() > 0.1 else 2
+                    total += prices[cid] * qty
+                    line_rows.append((oid, cid, names[cid], prices[cid], qty))
+                ordered_at = day + timedelta(hours=hour, minutes=random.randint(0, 59),
+                                             seconds=random.randint(0, 59))
+                orders.append((oid, location_id, f"seed-{seq}", ordered_at, total))
+
+    cur.executemany(
+        "insert into sales_orders (id, location_id, clover_order_id, ordered_at, total_cents)"
+        " values (%s, %s, %s, %s, %s)", orders)
+    cur.executemany(
+        "insert into sales_line_items (order_id, clover_item_id, name, price_cents, quantity)"
+        " values (%s, %s, %s, %s, %s)", line_rows)
+
+    # Usage per ingredient over the whole window.
+    cur.execute(
+        """
+        select r.ingredient_id, sum(sli.quantity * r.quantity) as usage
+        from sales_line_items sli
+        join menu_items mi on mi.clover_item_id = sli.clover_item_id
+        join recipes r on r.menu_item_id = mi.id
+        where mi.location_id = %s
+        group by r.ingredient_id
+        """,
+        (location_id,))
+    usage = {row["ingredient_id"]: float(row["usage"]) for row in cur.fetchall()}
+
+    # Counts + deliveries so estimated stock, reorder, and variance are meaningful.
+    # Model: full count 8 weeks ago, restocking deliveries in between, a recent
+    # count today. Deliveries are chosen so the recent count lands at a realistic
+    # current level; the gap between the count-math prediction and the recent
+    # count is the variance (positive = over-use) for the SHRINK_TARGETS.
+    now = datetime.now()
+    t_initial, t_delivery, t_recent = now - timedelta(days=56), now - timedelta(days=28), now - timedelta(days=1)
+    counts, dels = [], []
+    for name, (ing_id, par, cost, reorder) in ing.items():
+        u = usage.get(ing_id, 0.0)
+        shrink = round(u * (0.08 if name in SHRINK_TARGETS else 0.01), 1)
+        # recent (current) count: below reorder for the low set, healthy otherwise.
+        if name in LOW_STOCK:
+            recent = round(reorder * 0.7, 1)
+        else:
+            recent = round(par * (0.45 + 0.25 * random.random()), 1)
+        # Pick the baseline + delivery so variance == shrink and delivery >= 0.
+        initial = round(min(par, shrink + recent + u), 1)
+        delivered = round(shrink + recent + u - initial, 2)
+        counts.append((ing_id, initial, t_initial))
+        counts.append((ing_id, recent, t_recent))
+        if delivered > 0.001:
+            dels.append((ing_id, delivered, cost, t_delivery))
+    cur.executemany(
+        "insert into stock_counts (ingredient_id, counted_qty, counted_at) values (%s, %s, %s)", counts)
+    cur.executemany(
+        "insert into deliveries (ingredient_id, qty, unit_cost, received_at) values (%s, %s, %s, %s)", dels)
+
+
 def database_url() -> str:
     load_dotenv(PROJECT_ROOT / ".env")
     url = os.environ.get("DATABASE_URL", "").strip()
@@ -149,6 +378,8 @@ def database_url() -> str:
 def reset(cur) -> None:
     for table in (
         "ai_logs", "shifts", "schedules",
+        "sales_line_items", "sales_orders",
+        "deliveries", "stock_counts", "recipes", "menu_items", "ingredients",
         "time_off", "availability_blocks", "availability_sets",
         "coverage_requirements", "app_settings", "operating_hours", "shift_rules",
         "employee_positions", "qualifications", "positions", "employees", "locations",
@@ -276,6 +507,8 @@ def seed(cur) -> None:
                 " values (%s, %s::timestamptz, %s::timestamptz, %s, %s)",
                 (emp_ids[email], start, end, reason, status))
 
+    seed_inventory(cur, location_id, emp_ids)
+
 
 def main(argv: list) -> int:
     do_reset = "--reset" in argv
@@ -288,7 +521,8 @@ def main(argv: list) -> int:
         conn.commit()
         with conn.cursor() as cur:
             counts = {t: _count(cur, t) for t in
-                      ("employees", "positions", "coverage_requirements", "availability_sets", "time_off")}
+                      ("employees", "positions", "availability_sets",
+                       "ingredients", "menu_items", "recipes", "sales_orders")}
     print("seed complete:", ", ".join(f"{n} {t}" for t, n in counts.items()))
     return 0
 

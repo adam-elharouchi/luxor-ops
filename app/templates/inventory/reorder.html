@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Reorder · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <h1 class="text-xl font-semibold">Reorder list</h1>
+  <a href="{{ url_for('inventory.ingredients') }}" class="text-sm text-slate-500 hover:underline">&larr; Inventory</a>
+  <p class="text-sm text-slate-500">Ingredients at or below their reorder point. Suggested order = par level &minus; estimated stock.</p>
+
+  <div class="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+    <table class="w-full text-sm min-w-[560px]">
+      <thead class="text-left text-slate-400 border-b border-slate-100">
+        <tr><th class="py-2 px-3 font-medium">Ingredient</th><th class="font-medium">Supplier</th><th class="text-right font-medium">Est. stock</th><th class="text-right font-medium">Reorder pt</th><th class="text-right font-medium">Order qty</th></tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        <tr class="border-t border-slate-100">
+          <td class="py-2 px-3 font-medium">{{ i.name }} <span class="text-xs text-slate-400">{{ i.unit }}</span></td>
+          <td class="text-slate-500">{{ i.supplier or '—' }}</td>
+          <td class="text-right text-red-600">{{ i.estimated_stock }}</td>
+          <td class="text-right text-slate-500">{{ i.reorder_point }}</td>
+          <td class="text-right font-semibold">{{ i.suggested_qty }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="px-3 py-4 text-sm text-green-700">Nothing to reorder — all ingredients above their reorder point. 🎉</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

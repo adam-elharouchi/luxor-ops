@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Count · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto space-y-4">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">Stock count</h1>
+    <a href="{{ url_for('inventory.delivery') }}" class="text-sm text-indigo-600 hover:underline">Log a delivery &rarr;</a>
+  </div>
+  <p class="text-sm text-slate-500">Enter what's on hand. Leave blank to skip. Current estimate is shown as a hint.</p>
+
+  <form method="post" action="{{ url_for('inventory.count_submit') }}" class="space-y-5">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% for g in groups %}
+    <div class="rounded-lg border border-slate-200 bg-white p-4">
+      <h2 class="font-semibold text-sm mb-2">{{ g.area }}</h2>
+      <div class="space-y-2">
+        {% for i in g.ingredients %}
+        <div class="flex items-center justify-between gap-3">
+          <label for="count_{{ i.id }}" class="text-sm flex-1">{{ i.name }} <span class="text-xs text-slate-400">{{ i.unit }}</span></label>
+          <input id="count_{{ i.id }}" name="count_{{ i.id }}" type="number" step="0.1" inputmode="decimal"
+                 placeholder="{{ i.estimated_stock if i.estimated_stock is not none else '' }}"
+                 class="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-right">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <button class="w-full rounded-md bg-indigo-600 text-white text-sm font-medium py-2.5 hover:bg-indigo-700">Submit counts</button>
+  </form>
+</div>
+{% endblock %}

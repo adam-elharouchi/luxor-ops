@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Recipes · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <h1 class="text-xl font-semibold">Recipes</h1>
+  <a href="{{ url_for('inventory.ingredients') }}" class="text-sm text-slate-500 hover:underline">&larr; Inventory</a>
+  <p class="text-sm text-slate-500">Each menu item maps to its ingredients, so Clover sales draw down stock automatically.</p>
+
+  <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+    {% for m in menu_items %}
+    <a href="{{ url_for('inventory.recipe_edit', menu_item_id=m.id) }}" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-slate-50">
+      <span class="font-medium">{{ m.name }}</span>
+      <span class="text-slate-400">${{ '%.2f'|format(m.price_cents / 100) }} &rarr;</span>
+    </a>
+    {% else %}
+    <div class="px-4 py-3 text-sm text-slate-400">No menu items yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

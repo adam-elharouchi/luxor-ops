@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Delivery · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto space-y-4">
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-semibold">Log a delivery</h1>
+    <a href="{{ url_for('inventory.count') }}" class="text-sm text-indigo-600 hover:underline">Stock count &rarr;</a>
+  </div>
+
+  <form method="post" action="{{ url_for('inventory.delivery_submit') }}"
+        class="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-2 gap-3 text-sm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="col-span-2">Ingredient
+      <select name="ingredient_id" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">
+        {% for i in ingredients %}<option value="{{ i.id }}" data-cost="{{ i.unit_cost }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}
+      </select>
+    </label>
+    <label>Quantity<input name="qty" type="number" step="0.1" required class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+    <label>Unit cost $<input name="unit_cost" type="number" step="0.001" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+    <div class="col-span-2"><button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Log delivery</button></div>
+  </form>
+
+  <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+    <div class="px-4 py-2 text-xs text-slate-400">Recent deliveries</div>
+    {% for d in recent %}
+    <div class="flex items-center justify-between px-4 py-2.5 text-sm">
+      <span>{{ d.name }}</span>
+      <span class="text-slate-500">{{ d.qty }} {{ d.unit }} · {{ d.received_at.strftime('%b %d') }}</span>
+    </div>
+    {% else %}
+    <div class="px-4 py-3 text-sm text-slate-400">No deliveries logged yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

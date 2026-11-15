@@ -33,6 +33,7 @@ def create_app() -> Flask:
 
     from .auth import bp as auth_bp
     from .availability import bp as availability_bp
+    from .inventory import bp as inventory_bp
     from .main import bp as main_bp
     from .people import bp as people_bp
     from .scheduling import bp as scheduling_bp
@@ -44,6 +45,7 @@ def create_app() -> Flask:
     app.register_blueprint(availability_bp)
     app.register_blueprint(scheduling_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(inventory_bp)
 
     for code in (400, 403, 404):
         app.register_error_handler(code, _render_error)

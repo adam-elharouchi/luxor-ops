@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Inventory · Luxor Ops{% endblock %}
+{% macro invnav(active) %}
+<nav class="flex flex-wrap gap-3 text-sm">
+  {% for key, label, ep in [('ingredients','Ingredients','inventory.ingredients'), ('recipes','Recipes','inventory.recipes'), ('reorder','Reorder','inventory.reorder'), ('variance','Variance','inventory.variance'), ('count','Count','inventory.count'), ('delivery','Delivery','inventory.delivery')] %}
+  <a href="{{ url_for(ep) }}" class="{{ 'text-indigo-600 font-medium' if active==key else 'text-slate-500 hover:text-slate-800' }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+{% block content %}
+<div class="space-y-5">
+  <h1 class="text-xl font-semibold">Inventory</h1>
+  {{ invnav('ingredients') }}
+
+  <details class="rounded-lg border border-slate-200 bg-white p-4">
+    <summary class="cursor-pointer text-sm font-medium text-slate-700">+ Add ingredient</summary>
+    <form method="post" action="{{ url_for('inventory.ingredient_create') }}" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Name<input name="name" required class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Unit<select name="unit" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 bg-white">{% for u in units %}<option>{{ u }}</option>{% endfor %}</select></label>
+      <label>Unit cost $<input name="unit_cost" type="number" step="0.001" value="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Par<input name="par_level" type="number" step="0.1" value="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Reorder pt<input name="reorder_point" type="number" step="0.1" value="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Supplier<input name="supplier" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <label>Storage area<input name="storage_area" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1"></label>
+      <div class="flex items-end"><button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Add</button></div>
+    </form>
+  </details>
+
+  <div class="rounded-lg border border-slate-200 bg-white overflow-x-auto">
+    <table class="w-full text-sm min-w-[640px]">
+      <thead class="text-left text-slate-400 border-b border-slate-100">
+        <tr><th class="py-2 px-3 font-medium">Ingredient</th><th class="font-medium">Area</th><th class="text-right font-medium">Est. stock</th><th class="text-right font-medium">Par</th><th class="text-right font-medium">Reorder</th><th class="font-medium">Status</th><th class="px-3"></th></tr>
+      </thead>
+      <tbody>
+        {% for i in ingredients %}
+        <tr class="border-t border-slate-100">
+          <td class="py-2 px-3 font-medium">{{ i.name }} <span class="text-xs text-slate-400">{{ i.unit }}</span></td>
+          <td class="text-slate-500">{{ i.storage_area or '—' }}</td>
+          <td class="text-right">{{ i.estimated_stock if i.estimated_stock is not none else '—' }}</td>
+          <td class="text-right text-slate-500">{{ i.par_level }}</td>
+          <td class="text-right text-slate-500">{{ i.reorder_point }}</td>
+          <td><span class="text-xs px-2 py-0.5 rounded
+            {{ 'bg-red-100 text-red-700' if i.status=='reorder' else 'bg-amber-100 text-amber-700' if i.status=='low' else 'bg-slate-100 text-slate-500' if i.status=='needs_count' else 'bg-green-100 text-green-700' }}">{{ i.status.replace('_',' ') }}</span></td>
+          <td class="px-3 text-right"><a class="text-indigo-600 hover:underline" href="{{ url_for('inventory.ingredient_edit', ingredient_id=i.id) }}">edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

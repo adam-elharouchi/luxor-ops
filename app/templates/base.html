@@ -17,12 +17,13 @@
         {% if current_user.role == 'owner' %}
           <a href="{{ url_for('people.staff_list') }}" class="text-slate-600 hover:text-slate-900">Staff</a>
           <a href="{{ url_for('scheduling.schedule') }}" class="text-slate-600 hover:text-slate-900">Schedule</a>
+          <a href="{{ url_for('inventory.ingredients') }}" class="text-slate-600 hover:text-slate-900">Inventory</a>
           <a href="{{ url_for('availability.dashboard') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
           <a href="{{ url_for('settings.settings_home') }}" class="text-slate-600 hover:text-slate-900">Settings</a>
         {% else %}
           <a href="{{ url_for('scheduling.my_shifts') }}" class="text-slate-600 hover:text-slate-900">My Shifts</a>
           <a href="{{ url_for('availability.my_availability') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
-          <a href="{{ url_for('availability.my_time_off') }}" class="text-slate-600 hover:text-slate-900">Time off</a>
+          <a href="{{ url_for('inventory.count') }}" class="text-slate-600 hover:text-slate-900">Count</a>
         {% endif %}
         <span class="hidden sm:inline text-slate-300">|</span>
         <span class="hidden sm:inline text-slate-500">{{ current_user.name }}</span>

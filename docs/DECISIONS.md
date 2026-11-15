@@ -93,3 +93,12 @@ One short entry per significant decision: what was decided, alternatives, why.
 ### D19 — Real Luxor roster imported; missing fields are flagged placeholders
 **Decided:** The seed is the real Luxor team (names, emails, phones, Barista/Kitchen Staff positions, Abdel Hassan as owner) from the Sling export. Fields the export doesn't contain — who can open/close, weekly hour caps, and availability — are generated placeholders (clearly labelled) so the scheduler produces a realistic demo immediately.
 **Why:** Lets the demo run on the real team now; the owner corrects open/close, hours, and real availability on the Staff/Availability screens. (Truncated emails were reconstructed to their likely full form and should be verified before enabling real magic-link email login.)
+
+### D20 — Inventory math is pure and tested; sales tables created now
+**Decided:** The inventory formulas (estimated stock, expected usage, variance, reorder) live in `app/inventory/calc.py` as pure functions (tested), with `service.py` as the DB adapter — same pattern as the engine and resolver. Because usage is computed from **sales line items**, Phase 5 creates `sales_orders` + `sales_line_items` now and seeds 8 weeks of Clover-shaped orders; Phase 6 adds the Clover importer and dashboard on the same tables.
+**Alternatives:** Defer sales tables to Phase 6 and store a pre-aggregated "units sold"; put the math in SQL only.
+**Why:** The spec's usage/variance math genuinely needs per-item sales, so the tables have to exist for inventory to work — building them here avoids rework and keeps the formulas unit-testable.
+
+### D21 — Status thresholds, a count baseline, and a `storage_area` field
+**Decided:** Status is three tiers: `reorder` (est ≤ reorder point), `low` (est ≤ half of par), else `ok`; `needs_count` when no count exists. `estimated_stock` needs one count; `variance` needs two consecutive counts (expected = prev count + deliveries between − usage between, minus the recent count; positive = shrinkage). Added `storage_area` to `ingredients` so the mobile Count screen groups by area. Counts and deliveries are staff-accessible; ingredients/recipes/reorder/variance are owner-only. Modifiers (oat-milk swap, extra shot) deferred.
+**Why:** "Below par = low" flags everything; half-of-par is a useful warning band. The count/variance model matches the spec's formulas and the Count screen's grouping. Menu, ingredients, recipes and the counts-with-built-in-variance are **sample data** — the owner's real menu/recipes/suppliers replace them (spec open question #5).
