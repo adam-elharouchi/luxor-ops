@@ -4,7 +4,10 @@
 <div class="space-y-6">
   <div class="flex items-center justify-between">
     <h1 class="text-xl font-semibold">Coverage requirements</h1>
-    <a href="{{ url_for('settings.settings_home') }}" class="text-sm text-slate-500 hover:underline">&larr; Settings</a>
+    <div class="flex items-center gap-3 text-sm">
+      <a href="{{ url_for('sales.suggest') }}" class="text-indigo-600 hover:underline">Suggest from sales</a>
+      <a href="{{ url_for('settings.settings_home') }}" class="text-slate-500 hover:underline">&larr; Settings</a>
+    </div>
   </div>
   <p class="text-sm text-slate-500">How many staff each time band needs. These drive the scheduler (Phase 3).</p>
 

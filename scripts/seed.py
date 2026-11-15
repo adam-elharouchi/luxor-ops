@@ -254,7 +254,7 @@ POPULARITY = {
 
 WEEKDAY_HOURS = {7: 4, 8: 10, 9: 9, 10: 5, 11: 5, 12: 8, 13: 7, 14: 4, 15: 3, 16: 3, 17: 3, 18: 2}
 WEEKEND_HOURS = {8: 5, 9: 8, 10: 10, 11: 9, 12: 7, 13: 5, 14: 4, 15: 4, 16: 3}
-ORDERS_BASE = 0.8
+ORDERS_BASE = 2.0
 
 # Ingredients the demo shows as over-used (bigger positive variance).
 SHRINK_TARGETS = {"Whole Milk", "Oat Milk", "Croissants", "Muffins", "Cookies"}
@@ -367,6 +367,33 @@ def seed_inventory(cur, location_id, emp_ids) -> None:
         "insert into deliveries (ingredient_id, qty, unit_cost, received_at) values (%s, %s, %s, %s)", dels)
 
 
+SHIFT_TEMPLATES = {"weekday": [(7, 13), (10, 16), (13, 19)], "weekend": [(8, 13), (12, 17)]}
+
+
+def seed_timesheets(cur, location_id, emp_ids) -> None:
+    """8 weeks of Sling-shaped timesheets (staffing is roughly flat, so rush hours
+    read as understaffed and slow hours as overstaffed against order volume)."""
+    if _count(cur, "timesheets") > 0:
+        return
+    staff_emails = [s[1] for s in STAFF if s[3] == "staff"]
+    random.seed(7)
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    start_day = today - timedelta(days=56)
+    rows = []
+    idx = 0
+    for d in range(56):
+        day = start_day + timedelta(days=d)
+        tmpl = SHIFT_TEMPLATES["weekend" if day.weekday() >= 5 else "weekday"]
+        for start_h, end_h in tmpl:
+            email = staff_emails[idx % len(staff_emails)]
+            idx += 1
+            rows.append((emp_ids[email], day + timedelta(hours=start_h),
+                         day + timedelta(hours=end_h), 30 if (end_h - start_h) >= 5 else 0, "sling_csv"))
+    cur.executemany(
+        "insert into timesheets (employee_id, clock_in, clock_out, break_minutes, source)"
+        " values (%s, %s, %s, %s, %s)", rows)
+
+
 def database_url() -> str:
     load_dotenv(PROJECT_ROOT / ".env")
     url = os.environ.get("DATABASE_URL", "").strip()
@@ -377,7 +404,7 @@ def database_url() -> str:
 
 def reset(cur) -> None:
     for table in (
-        "ai_logs", "shifts", "schedules",
+        "ai_logs", "shifts", "schedules", "timesheets",
         "sales_line_items", "sales_orders",
         "deliveries", "stock_counts", "recipes", "menu_items", "ingredients",
         "time_off", "availability_blocks", "availability_sets",
@@ -508,6 +535,7 @@ def seed(cur) -> None:
                 (emp_ids[email], start, end, reason, status))
 
     seed_inventory(cur, location_id, emp_ids)
+    seed_timesheets(cur, location_id, emp_ids)
 
 
 def main(argv: list) -> int:

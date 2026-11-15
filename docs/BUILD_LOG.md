@@ -183,3 +183,29 @@ Dated entries: what was built, what broke, how it was fixed.
 **Still needs the owner**
 - Real menu, recipes, and suppliers (spec open question #5) to replace the sample
   inventory; everything else stays the same.
+
+## 2026-11-15 — Phase 6: sales & labor dashboard
+
+**Built**
+- `migrations/0007_timesheets.sql`: Sling-shaped timesheets.
+- `app/sales/`: `clover.py` + `sling.py` (pure parsers), `calc.py` (labor/food
+  math), `service.py` (import + dashboard aggregates + suggest-coverage), `routes.py`.
+- Owner dashboard: revenue (today / week / vs. last week), staffing-vs-demand
+  grid (over/understaffed), sales-by-hour heatmap, revenue + labor % by hour
+  (Chart.js), top items by revenue and quantity, est. food cost %.
+- Import page: Clover JSON upload (idempotent by order id) + Sling CSV upload
+  (column-mapped, matched by email then name, unmatched reported).
+- "Suggest coverage from sales" on the Coverage page → proposed ideal_staff the
+  owner applies (loops Module 3 back into Module 1).
+- Seed: 8 weeks of timesheets + `scripts/sample_sling.csv`; order volume raised
+  so labor % is realistic.
+- Tests (`test_sales.py`): Clover parse, Sling parse (+ alternate headers), labor
+  hours/cost, pct, staffing flag.
+
+**Verification** (local)
+- Dashboard on seed: revenue ~$6.9k/week, labor ~23 %, food cost ~15 %, staffing
+  grid green/amber, top item Latte. Suggest-coverage returns per-band proposals.
+
+**Still needs the owner**
+- A real Sling timesheet export (open question #6) — drops in via the column map.
+- Clover read access / token for the live sync (built after the demo).
