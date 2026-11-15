@@ -71,9 +71,11 @@
     <div>
       <button type="button" class="text-sm text-indigo-600 hover:underline"
               hx-post="{{ url_for('availability.check_note') }}"
-              hx-include="closest form" hx-target="#note-parsed" hx-swap="innerHTML">
+              hx-include="closest form" hx-target="#note-parsed" hx-swap="innerHTML"
+              hx-indicator="#note-spin" hx-disabled-elt="this">
         Check note for time-off
       </button>
+      <span id="note-spin" class="htmx-indicator text-xs text-slate-400 ml-1">checking…</span>
       <div id="note-parsed"></div>
     </div>
 

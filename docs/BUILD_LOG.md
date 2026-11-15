@@ -209,3 +209,24 @@ Dated entries: what was built, what broke, how it was fixed.
 **Still needs the owner**
 - A real Sling timesheet export (open question #6) — drops in via the column map.
 - Clover read access / token for the live sync (built after the demo).
+
+## 2026-11-15 — Phase 7: demo polish
+
+**Built**
+- Loading states (base.html `js-busy` handler): Generate / Regenerate show
+  "Generating…", AI explain shows "Thinking…", imports show "Importing…", and the
+  HTMX "Check note" shows a spinner + disables while in flight.
+- Owner home is now a landing page: live cards (active staff, week revenue,
+  labor %, open gaps next week, items to reorder) each linking into its module,
+  plus a Manage quick-links row. `_owner_metrics()` computes them in a few queries.
+- Mobile: header/nav wrap (flex-wrap) so the owner's links don't overflow on a
+  phone; wide tables already scroll.
+- Empty states confirmed across screens (no-schedule, no-sales, empty lists).
+- `docs/DEMO.md`: a timed, under-5-minute walkthrough script.
+
+**Verification**
+- Owner metrics compute on seed (22 staff, $6,864/wk, 22.8 % labor, 6 to reorder).
+- Full `pytest` green — no behavior/schema changes this phase.
+
+This completes Phases 0–7: the prototype is feature-complete per the spec. The
+remaining step for a live demo is the deploy (Supabase + Render — owner accounts).

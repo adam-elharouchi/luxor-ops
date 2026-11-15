@@ -8,23 +8,23 @@
   </div>
 
   <form method="post" action="{{ url_for('sales.import_clover') }}" enctype="multipart/form-data"
-        class="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+        class="rounded-lg border border-slate-200 bg-white p-4 space-y-3 js-busy">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h2 class="font-semibold text-sm">Clover sales (JSON)</h2>
     <p class="text-xs text-slate-500">A Clover REST order export. Orders already imported are skipped (matched by Clover order id).</p>
     <input type="file" name="file" accept=".json,application/json" class="block text-sm">
-    <button class="rounded-md bg-indigo-600 text-white text-sm px-4 py-2 hover:bg-indigo-700">Import orders</button>
+    <button data-busy="Importing…" class="rounded-md bg-indigo-600 text-white text-sm px-4 py-2 hover:bg-indigo-700">Import orders</button>
   </form>
 
   <form method="post" action="{{ url_for('sales.import_sling') }}" enctype="multipart/form-data"
-        class="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+        class="rounded-lg border border-slate-200 bg-white p-4 space-y-3 js-busy">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <h2 class="font-semibold text-sm">Sling timesheets (CSV)</h2>
     <p class="text-xs text-slate-500">Staff are matched by email, then name; unmatched rows are reported. Sample:
       <code class="bg-slate-100 px-1 rounded">scripts/sample_sling.csv</code>. Column names are configurable
       (<code class="bg-slate-100 px-1 rounded">SLING_COLUMN_MAP</code>) for your real export.</p>
     <input type="file" name="file" accept=".csv,text/csv" class="block text-sm">
-    <button class="rounded-md bg-indigo-600 text-white text-sm px-4 py-2 hover:bg-indigo-700">Import timesheets</button>
+    <button data-busy="Importing…" class="rounded-md bg-indigo-600 text-white text-sm px-4 py-2 hover:bg-indigo-700">Import timesheets</button>
   </form>
 
   <p class="text-xs text-slate-400">Live Clover sync (via a merchant API token you generate) comes after the demo; the token is stored encrypted and never logged.</p>

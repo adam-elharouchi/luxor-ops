@@ -19,9 +19,9 @@
       <span class="text-xs px-2 py-0.5 rounded {{ 'bg-green-100 text-green-700' if schedule.status == 'published' else 'bg-slate-100 text-slate-600' }}">{{ schedule.status }}</span>
       <span class="text-xs text-slate-400">solver: {{ schedule.solver_status or '—' }}</span>
       <div class="flex-1"></div>
-      <form method="post" action="{{ url_for('scheduling.regenerate', schedule_id=schedule.id) }}">
+      <form method="post" action="{{ url_for('scheduling.regenerate', schedule_id=schedule.id) }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="rounded-md bg-slate-800 text-white text-sm px-3 py-1.5 hover:bg-slate-900">Regenerate</button>
+        <button data-busy="Generating…" class="rounded-md bg-slate-800 text-white text-sm px-3 py-1.5 hover:bg-slate-900">Regenerate</button>
       </form>
       <form method="post" action="{{ url_for('scheduling.publish', schedule_id=schedule.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -31,10 +31,10 @@
     {% else %}
       <span class="text-sm text-slate-500">No schedule for this week yet.</span>
       <div class="flex-1"></div>
-      <form method="post" action="{{ url_for('scheduling.generate') }}">
+      <form method="post" action="{{ url_for('scheduling.generate') }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="week" value="{{ wk }}">
-        <button class="rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Generate schedule</button>
+        <button data-busy="Generating… (a few seconds)" class="rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Generate schedule</button>
       </form>
     {% endif %}
   </div>
@@ -42,10 +42,10 @@
   {% if schedule %}
   {% if schedule.status != 'published' %}
   <div class="text-right">
-    <form method="post" action="{{ url_for('scheduling.generate') }}" class="inline">
+    <form method="post" action="{{ url_for('scheduling.generate') }}" class="inline js-busy">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="week" value="{{ wk }}">
-      <button class="text-xs text-slate-400 hover:text-slate-700">Regenerate from scratch (discards edits)</button>
+      <button data-busy="Generating…" class="text-xs text-slate-400 hover:text-slate-700">Regenerate from scratch (discards edits)</button>
     </form>
   </div>
   {% endif %}
@@ -55,9 +55,9 @@
     <div class="flex items-center justify-between mb-1">
       <h2 class="font-semibold text-sm">AI summary</h2>
       {% if ai_configured %}
-      <form method="post" action="{{ url_for('scheduling.explain', schedule_id=schedule.id) }}">
+      <form method="post" action="{{ url_for('scheduling.explain', schedule_id=schedule.id) }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="text-xs text-indigo-600 hover:underline">{{ 'Regenerate' if schedule.ai_explanation else 'Explain this schedule' }}</button>
+        <button data-busy="Thinking…" class="text-xs text-indigo-600 hover:underline">{{ 'Regenerate' if schedule.ai_explanation else 'Explain this schedule' }}</button>
       </form>
       {% endif %}
     </div>

@@ -4,31 +4,69 @@
 {% if current_user.role == 'owner' %}
   <div class="space-y-6">
     <h1 class="text-xl font-semibold">Welcome, {{ current_user.name }}</h1>
+
     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
       <a href="{{ url_for('people.staff_list') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold">{{ staff_count }}</div>
+        <div class="text-2xl font-semibold">{{ m.staff }}</div>
         <div class="text-sm text-slate-500">active staff</div>
       </a>
-      <a href="{{ url_for('people.positions_list') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold">{{ positions|length }}</div>
-        <div class="text-sm text-slate-500">positions</div>
+      <a href="{{ url_for('sales.dashboard') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
+        <div class="text-2xl font-semibold">${{ m.week_rev }}</div>
+        <div class="text-sm text-slate-500">revenue this week</div>
       </a>
-      <a href="{{ url_for('scheduling.schedule') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300 flex flex-col justify-center">
-        <div class="text-base font-semibold text-indigo-600">Generate schedule &rarr;</div>
-        <div class="text-sm text-slate-500">one-click weekly</div>
+      <a href="{{ url_for('sales.dashboard') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
+        <div class="text-2xl font-semibold {{ 'text-red-600' if m.labor_pct and m.labor_pct > 35 }}">{{ m.labor_pct if m.labor_pct is not none else '—' }}%</div>
+        <div class="text-sm text-slate-500">labor % of revenue</div>
+      </a>
+      <a href="{{ url_for('scheduling.schedule') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
+        {% if m.has_schedule %}
+        <div class="text-2xl font-semibold {{ 'text-amber-600' if m.gaps else 'text-green-600' }}">{{ m.gaps }}</div>
+        <div class="text-sm text-slate-500">open gaps next week</div>
+        {% else %}
+        <div class="text-base font-semibold text-indigo-600">Generate &rarr;</div>
+        <div class="text-sm text-slate-500">no schedule yet</div>
+        {% endif %}
+      </a>
+      <a href="{{ url_for('inventory.reorder') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
+        <div class="text-2xl font-semibold {{ 'text-red-600' if m.reorder }}">{{ m.reorder }}</div>
+        <div class="text-sm text-slate-500">ingredients to reorder</div>
+      </a>
+      <a href="{{ url_for('inventory.variance') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300 flex flex-col justify-center">
+        <div class="text-base font-semibold text-indigo-600">Variance &rarr;</div>
+        <div class="text-sm text-slate-500">where money leaks</div>
       </a>
     </div>
+
     <div class="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 class="font-semibold mb-2">Coming next</h2>
-      <ul class="text-sm text-slate-500 list-disc pl-5 space-y-1">
-        <li>AI schedule explanations (Phase 4)</li>
-        <li>Inventory &amp; sales dashboard (Phases 5&ndash;6)</li>
-      </ul>
+      <h2 class="font-semibold mb-2 text-sm">Manage</h2>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('scheduling.schedule') }}">Schedule</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('people.staff_list') }}">Staff &amp; positions</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('availability.dashboard') }}">Availability</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('inventory.ingredients') }}">Inventory</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.dashboard') }}">Dashboard</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import data</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('settings.settings_home') }}">Settings</a>
+      </div>
     </div>
   </div>
 {% else %}
   <div class="max-w-lg mx-auto space-y-4">
     <h1 class="text-xl font-semibold">My profile</h1>
+    <div class="grid grid-cols-3 gap-3">
+      <a href="{{ url_for('scheduling.my_shifts') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
+        <div class="font-medium">My Shifts</div>
+        <div class="text-slate-400 text-xs">Your published shifts</div>
+      </a>
+      <a href="{{ url_for('availability.my_availability') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
+        <div class="font-medium">My Availability</div>
+        <div class="text-slate-400 text-xs">When you can work</div>
+      </a>
+      <a href="{{ url_for('availability.my_time_off') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
+        <div class="font-medium">Time off</div>
+        <div class="text-slate-400 text-xs">Request days off</div>
+      </a>
+    </div>
     {% if profile %}
     <div class="rounded-lg border border-slate-200 bg-white p-4 space-y-3 text-sm">
       <div><span class="text-slate-400">Name</span><div class="font-medium">{{ profile.name }}</div></div>
@@ -48,20 +86,6 @@
       </div>
     </div>
     {% endif %}
-    <div class="grid grid-cols-3 gap-3">
-      <a href="{{ url_for('scheduling.my_shifts') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">My Shifts</div>
-        <div class="text-slate-400 text-xs">Your published shifts</div>
-      </a>
-      <a href="{{ url_for('availability.my_availability') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">My Availability</div>
-        <div class="text-slate-400 text-xs">When you can work</div>
-      </a>
-      <a href="{{ url_for('availability.my_time_off') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">Time off</div>
-        <div class="text-slate-400 text-xs">Request days off</div>
-      </a>
-    </div>
   </div>
 {% endif %}
 {% endblock %}

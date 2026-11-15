@@ -9,10 +9,10 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
   <header class="bg-white border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <a href="{{ url_for('main.index') }}" class="font-semibold text-lg">Luxor Ops</a>
       {% if current_user %}
-      <nav class="flex items-center gap-3 text-sm">
+      <nav class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm justify-end">
         <a href="{{ url_for('main.index') }}" class="text-slate-600 hover:text-slate-900">Home</a>
         {% if current_user.role == 'owner' %}
           <a href="{{ url_for('people.staff_list') }}" class="text-slate-600 hover:text-slate-900">Staff</a>
@@ -53,5 +53,21 @@
   <main class="max-w-4xl mx-auto px-4 py-6">
     {% block content %}{% endblock %}
   </main>
+
+  <style>.htmx-indicator{display:none}.htmx-request .htmx-indicator,.htmx-request.htmx-indicator{display:inline}</style>
+  <script>
+    // Loading state: forms with class "js-busy" disable their submit button and
+    // swap its label (data-busy) while the request is in flight.
+    document.addEventListener("submit", function (e) {
+      var f = e.target;
+      if (!f.classList || !f.classList.contains("js-busy")) return;
+      var btn = f.querySelector("button[type=submit], button:not([type])");
+      if (btn && !btn.disabled) {
+        btn.disabled = true;
+        if (btn.getAttribute("data-busy")) btn.textContent = btn.getAttribute("data-busy");
+        btn.classList.add("opacity-70");
+      }
+    }, true);
+  </script>
 </body>
 </html>
