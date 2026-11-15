@@ -29,6 +29,26 @@ def test_no_key_everything_returns_none():
         assert ai_parse.parse_note("No Tuesdays after 3pm", today=date(2026, 11, 1)) is None
 
 
+def test_gemini_provider_parses_rest_response(monkeypatch):
+    """With only a Gemini key set, provider detection picks Gemini and the REST
+    response shape is parsed. The HTTP call itself is mocked (no key/network)."""
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
+
+    class FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": "Coverage is met."}]}}]}
+
+    import requests
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResp())
+    with app.app_context():
+        assert ai_client.is_configured() is True
+        assert ai_client.model_name() == "gemini-2.0-flash"
+        assert ai_client._complete("s", "u", 100) == "Coverage is met."
+
+
 def test_explain_with_mock(monkeypatch):
     app = _app(ANTHROPIC_API_KEY="test-key")
     monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "Coverage is met. Gabe is over his target.")

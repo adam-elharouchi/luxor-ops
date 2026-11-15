@@ -20,6 +20,8 @@ def build_config() -> dict:
         "SUPABASE_URL": os.environ.get("SUPABASE_URL", ""),
         "SUPABASE_ANON_KEY": os.environ.get("SUPABASE_ANON_KEY", ""),
         "SUPABASE_SERVICE_ROLE_KEY": os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""),
-        # AI layer (Phase 4, optional)
+        # AI layer (Phase 4, optional). Set ONE key; Anthropic wins if both are
+        # present. GOOGLE_API_KEY is accepted as an alias for GEMINI_API_KEY.
         "ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY", ""),
+        "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", os.environ.get("GOOGLE_API_KEY", "")),
     }
