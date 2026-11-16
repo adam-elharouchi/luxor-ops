@@ -57,13 +57,24 @@ def build_engine_input(location_id, week_start: date, locked=None) -> E.EngineIn
         """,
         (location_id,),
     )
+    # Positions and availability are loaded for the whole roster in a handful of
+    # queries (not per employee per day): one round trip each adds up to more
+    # than the web worker's timeout against a remote database.
+    emp_ids = [r["id"] for r in emp_rows]
+    positions: dict = {}
+    if emp_ids:
+        for x in db.query(
+                "select employee_id, position_id from employee_positions where employee_id = any(%s)",
+                (emp_ids,)):
+            positions.setdefault(str(x["employee_id"]), []).append(str(x["position_id"]))
+    windows_by_emp = avail.resolve_availability_bulk(emp_ids, week)
+
     employees = []
     for r in emp_rows:
-        pos = [str(x["position_id"]) for x in db.query(
-            "select position_id from employee_positions where employee_id=%s::uuid", (r["id"],))]
+        pos = positions.get(str(r["id"]), [])
         availability = {}
         for dow in range(7):
-            windows = avail.resolve_availability(r["id"], week[dow])
+            windows = windows_by_emp.get(str(r["id"]), {}).get(week[dow])
             if windows:
                 availability[dow] = [(time_to_min(s), time_to_min(e), p) for (s, e, p) in windows]
         h = hist.get(str(r["id"]), {})

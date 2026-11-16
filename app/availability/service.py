@@ -150,6 +150,67 @@ def resolve_availability(employee_id, target: date) -> list:
     return [(r["start_time"], r["end_time"], r["preference"]) for r in rows]
 
 
+def resolve_availability_bulk(employee_ids, dates) -> dict:
+    """`resolve_availability` for many employees and dates at once: the same
+    rules in three queries total instead of three per (employee, date). The
+    scheduler uses this, because a week for the whole roster is ~500 round trips
+    one pair at a time, which is too slow against a remote database.
+
+    Returns {str(employee_id): {date: [(start_time, end_time, preference)]}};
+    pairs with no available windows are left out."""
+    emp_ids = [str(e) for e in employee_ids]
+    dates = list(dates)
+    if not emp_ids or not dates:
+        return {}
+
+    off = {
+        (str(r["employee_id"]), r["day"])
+        for r in db.query(
+            """
+            select distinct t.employee_id, d.day
+            from time_off t
+            join unnest(%s::date[]) as d(day)
+              on t.start_datetime < (d.day + interval '1 day') and t.end_datetime > d.day
+            where t.employee_id = any(%s::uuid[]) and t.status='approved'
+            """,
+            (dates, emp_ids),
+        )
+    }
+    set_for = {
+        (str(r["employee_id"]), r["day"]): r["set_id"]
+        for r in db.query(
+            """
+            select distinct on (s.employee_id, d.day) s.employee_id, d.day, s.id as set_id
+            from availability_sets s
+            join unnest(%s::date[]) as d(day)
+              on s.effective_from <= d.day and s.effective_to >= d.day
+            where s.employee_id = any(%s::uuid[]) and s.status='active'
+            order by s.employee_id, d.day, s.created_at desc
+            """,
+            (dates, emp_ids),
+        )
+    }
+    blocks: dict = {}
+    set_ids = list(set(set_for.values()))
+    if set_ids:
+        for r in db.query(
+            "select availability_set_id, day_of_week, start_time, end_time, preference "
+            "from availability_blocks where availability_set_id = any(%s) order by start_time",
+            (set_ids,),
+        ):
+            blocks.setdefault((r["availability_set_id"], r["day_of_week"]), []).append(
+                (r["start_time"], r["end_time"], r["preference"]))
+
+    out: dict = {}
+    for (emp, day), set_id in set_for.items():
+        if (emp, day) in off:
+            continue
+        windows = blocks.get((set_id, day.weekday()))
+        if windows:
+            out.setdefault(emp, {})[day] = windows
+    return out
+
+
 # ---- owner dashboard -------------------------------------------------------
 
 def submission_status(location_id) -> dict:
