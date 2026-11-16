@@ -128,3 +128,17 @@ def test_infeasible_returns_partial_and_reasons():
     assert res.status in ("OPTIMAL", "FEASIBLE")   # no exception, not INFEASIBLE
     assert res.unfilled                            # reasons reported
     assert any(u.needed > u.got for u in res.unfilled)
+
+
+def test_time_limit_too_short_still_returns_a_schedule():
+    """On a slow or throttled CPU the time limit can expire before the solver has
+    any solution. The engine must then fall back to the first solution it can
+    reach rather than hand back an empty schedule."""
+    days = list(range(7))
+    employees = [emp(f"E{i:02d}", days, 7, 19, can_open=True, can_close=True) for i in range(20)]
+    inp = EngineInput(employees=employees, coverage=[cov(d, 7, 19, mn=2, ideal=2) for d in days],
+                      operating=op_days(days), time_limit_seconds=0.01)
+    res = solve(inp)
+    assert res.status in ("OPTIMAL", "FEASIBLE")
+    assert res.shifts
+    assert all(_within_availability(s, employees) for s in res.shifts)

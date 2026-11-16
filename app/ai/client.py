@@ -18,8 +18,13 @@ from flask import current_app
 from .. import db
 
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
-# "-latest" alias so Google's periodic model retirements don't break us.
-DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
+# "-latest" aliases so Google's periodic model retirements don't break us. The
+# lite model is the default because it answers in seconds; the full flash model
+# has been slow and overloaded on the free tier, so it is only the fallback.
+DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
+# Per request. Two models can be tried, so the AI step is bounded at twice this.
+GEMINI_TIMEOUT_SECONDS = 30
 
 
 def _provider() -> Optional[str]:
@@ -63,38 +68,59 @@ def _complete_anthropic(system: str, user: str, max_tokens: int) -> str:
     return "".join(parts).strip()
 
 
-def _complete_gemini(system: str, user: str, max_tokens: int) -> str:
+def _gemini_models() -> list:
+    """The configured model, then one other to try if it is unavailable."""
+    primary = model_name()
+    other = GEMINI_FALLBACK_MODEL if primary != GEMINI_FALLBACK_MODEL else DEFAULT_GEMINI_MODEL
+    return [primary, other]
+
+
+def _gemini_post(model: str, system: str, user: str, max_tokens: int, thinking_off: bool):
     import requests
 
-    model = model_name()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    body = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": user}]}],
-        "generationConfig": {
-            "maxOutputTokens": max_tokens,
-            # These are short formatting/extraction tasks, not reasoning tasks.
-            # gemini-flash-latest is a "thinking" model that will otherwise spend
-            # the whole token budget on thoughts; disabling it keeps flash fast
-            # and the output intact. Ignored by non-thinking models.
-            "thinkingConfig": {"thinkingBudget": 0},
-        },
-    }
-    resp = requests.post(
-        url,
+    config: dict = {"maxOutputTokens": max_tokens}
+    if thinking_off:
+        config["thinkingConfig"] = {"thinkingBudget": 0}
+    return requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={
             "x-goog-api-key": current_app.config["GEMINI_API_KEY"],
             "Content-Type": "application/json",
         },
-        json=body,
-        timeout=60,
+        json={
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": config,
+        },
+        timeout=GEMINI_TIMEOUT_SECONDS,
     )
-    resp.raise_for_status()
-    cands = resp.json().get("candidates", [])
-    if not cands:
-        return ""
-    parts = cands[0].get("content", {}).get("parts", [])
-    return "".join(p.get("text", "") for p in parts).strip()
+
+
+def _complete_gemini(system: str, user: str, max_tokens: int) -> str:
+    """Ask the configured model; if it is overloaded, rate-limited or unreachable
+    (the free tier is at busy times), ask one fallback model before giving up."""
+    import requests
+
+    error: Optional[Exception] = None
+    for model in _gemini_models():
+        try:
+            # These are short formatting/extraction tasks, so ask for no
+            # "thinking": a thinking model can otherwise spend the whole token
+            # budget on thoughts. Models that reject the setting answer 400, and
+            # get the same request without it.
+            resp = _gemini_post(model, system, user, max_tokens, thinking_off=True)
+            if resp.status_code == 400:
+                resp = _gemini_post(model, system, user, max_tokens, thinking_off=False)
+            resp.raise_for_status()
+        except requests.RequestException as e:
+            error = e
+            continue
+        cands = resp.json().get("candidates", [])
+        if not cands:
+            return ""
+        parts = cands[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts).strip()
+    raise error  # type: ignore[misc]  # the loop always runs, so this is set
 
 
 def complete(system: str, user: str, feature: str, max_tokens: int = 2048,

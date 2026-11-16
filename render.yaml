@@ -15,9 +15,10 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    # --timeout 120: "Generate schedule" runs the solver (up to 8s) and then an
-    # AI call (up to 60s) in one request; gunicorn's 30s default kills it.
-    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --timeout 120
+    # --timeout 180: "Generate schedule" runs the solver (8s, plus up to 60s more
+    # on a slow CPU) and then an AI call (up to 60s) in one request; gunicorn's
+    # 30s default kills it.
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --timeout 180
     envVars:
       - key: DATABASE_URL
         sync: false

@@ -25,6 +25,9 @@ from ortools.sat.python import cp_model
 
 WEEKEND_DAYS = {5, 6}  # Sat, Sun (0=Mon)
 
+# Cap on the second attempt made when the normal time limit yields no solution.
+FALLBACK_TIME_LIMIT_SECONDS = 60.0
+
 
 # ---- inputs ----------------------------------------------------------------
 
@@ -457,6 +460,13 @@ def solve(inp: EngineInput) -> EngineResult:
     solver.parameters.num_search_workers = 1          # deterministic
     solver.parameters.random_seed = inp.random_seed
     status = solver.Solve(model)
+    if status == cp_model.UNKNOWN:
+        # The time limit expired before the solver had any solution (a slow or
+        # throttled CPU). Coverage is soft, so a solution always exists: take the
+        # first one the search reaches instead of returning an empty schedule.
+        solver.parameters.max_time_in_seconds = FALLBACK_TIME_LIMIT_SECONDS
+        solver.parameters.stop_after_first_solution = True
+        status = solver.Solve(model)
     status_name = solver.StatusName(status)
 
     shifts = []

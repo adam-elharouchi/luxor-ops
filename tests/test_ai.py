@@ -33,20 +33,68 @@ def test_gemini_provider_parses_rest_response(monkeypatch):
     """With only a Gemini key set, provider detection picks Gemini and the REST
     response shape is parsed. The HTTP call itself is mocked (no key/network)."""
     app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
-
-    class FakeResp:
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return {"candidates": [{"content": {"parts": [{"text": "Coverage is met."}]}}]}
-
-    import requests
-    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResp())
+    _fake_gemini(monkeypatch, [(200, "Coverage is met.")])
     with app.app_context():
         assert ai_client.is_configured() is True
-        assert ai_client.model_name() == "gemini-flash-latest"
+        assert ai_client.model_name() == "gemini-flash-lite-latest"
         assert ai_client._complete("s", "u", 100) == "Coverage is met."
+
+
+def _fake_gemini(monkeypatch, replies):
+    """Replace requests.post with canned (status, text) replies, in order.
+    Returns the list of calls made, as (model, sent_thinking_config)."""
+    import requests
+
+    calls = []
+    queue = list(replies)
+
+    class FakeResp:
+        def __init__(self, status, text):
+            self.status_code, self._text = status, text
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise requests.HTTPError(f"{self.status_code} error")
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": self._text}]}}]}
+
+    def post(url, **kwargs):
+        model = url.split("/models/")[1].split(":")[0]
+        calls.append((model, "thinkingConfig" in kwargs["json"]["generationConfig"]))
+        return FakeResp(*queue.pop(0))
+
+    monkeypatch.setattr(requests, "post", post)
+    return calls
+
+
+def test_gemini_retries_without_thinking_config_on_400(monkeypatch):
+    """Some models reject thinkingBudget=0 with a 400; the same model is then
+    asked again without that setting."""
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
+    calls = _fake_gemini(monkeypatch, [(400, ""), (200, "ok")])
+    with app.app_context():
+        assert ai_client._complete("s", "u", 100) == "ok"
+    assert calls == [("gemini-flash-lite-latest", True), ("gemini-flash-lite-latest", False)]
+
+
+def test_gemini_falls_back_to_second_model_when_overloaded(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
+    calls = _fake_gemini(monkeypatch, [(503, ""), (200, "from fallback")])
+    with app.app_context():
+        assert ai_client._complete("s", "u", 100) == "from fallback"
+    assert [m for m, _ in calls] == ["gemini-flash-lite-latest", "gemini-flash-latest"]
+
+
+def test_gemini_failure_on_both_models_raises_for_complete_to_catch(monkeypatch):
+    import requests
+
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
+    calls = _fake_gemini(monkeypatch, [(503, ""), (503, "")])
+    with app.app_context():
+        with pytest.raises(requests.HTTPError):
+            ai_client._complete("s", "u", 100)
+    assert len(calls) == 2
 
 
 def test_explain_with_mock(monkeypatch):
