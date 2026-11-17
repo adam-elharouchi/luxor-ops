@@ -5,9 +5,8 @@ with less effort and waste: scheduling and inventory) and **growth** (bring in
 more sales: promotion ideas). Both run off the same data.
 
 ## Before you start
-- Open https://luxor-ops.onrender.com a few minutes early. The free server
-  sleeps when idle and takes up to a minute to wake.
-- "Generate" takes 15–30 seconds on the hosted site. Say so before you click.
+- Open https://luxor-ops-h5nw.onrender.com.
+- "Generate" takes several seconds on the hosted site. Say so before you click.
 - Running locally instead: `source .venv/bin/activate && python wsgi.py`.
 
 ## The walkthrough (~5 min)
@@ -44,6 +43,5 @@ AI does the language. Sales and stock here are sample data in Clover's format;
 the roster is real. Next step: a real Clover export and one real week.
 
 ## If something goes wrong
-- "Application loading" page: the server is waking. Wait and reload.
 - No AI summary or post: Google's free tier was busy. Click **Explain this
   schedule** or **Draft the post** again; everything else works without it.
