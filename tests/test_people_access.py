@@ -47,3 +47,39 @@ def test_anonymous_redirected_to_login(client):
 
 def test_post_without_csrf_rejected(client):
     assert client.post("/login", data={"dev_employee_id": "x"}).status_code == 400
+
+
+def _json_post(client, path, payload):
+    with client.session_transaction() as sess:
+        token = sess.get("_csrf_token", "")
+    return client.post(path, json=payload, headers={"X-CSRFToken": token})
+
+
+def test_promo_chat_replies_for_owner(client, monkeypatch):
+    from app.ai import client as ai_client
+    client.application.config.update(ANTHROPIC_API_KEY="test-key")
+    monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: "- Rainy-day soup and latte combo")
+    monkeypatch.setattr(ai_client, "_log", lambda *a, **k: None)
+    _login_as(client, "owner")
+    r = _json_post(client, "/promotions/chat", {"messages": [{"role": "user", "content": "rainy day ideas"}]})
+    assert r.status_code == 200 and r.get_json()["reply"].startswith("- Rainy-day")
+    empty = _json_post(client, "/promotions/chat", {"messages": []})
+    assert empty.status_code == 400
+
+
+def test_promo_chat_reports_ai_failure(client, monkeypatch):
+    from app.ai import client as ai_client
+    client.application.config.update(ANTHROPIC_API_KEY="test-key")
+    def boom(s, u, m):
+        raise RuntimeError("down")
+    monkeypatch.setattr(ai_client, "_complete", boom)
+    monkeypatch.setattr(ai_client, "_log", lambda *a, **k: None)
+    _login_as(client, "owner")
+    r = _json_post(client, "/promotions/chat", {"messages": [{"role": "user", "content": "hi"}]})
+    assert r.status_code == 503 and "error" in r.get_json()
+
+
+def test_promo_chat_is_owner_only_and_needs_csrf(client):
+    _login_as(client, "staff")
+    assert _json_post(client, "/promotions/chat", {"messages": [{"role": "user", "content": "hi"}]}).status_code == 403
+    assert client.post("/promotions/chat", json={"messages": []}).status_code == 400   # no CSRF header

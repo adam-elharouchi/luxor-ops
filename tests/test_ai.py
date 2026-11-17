@@ -47,6 +47,7 @@ def _fake_gemini(monkeypatch, replies):
 
     calls = []
     queue = list(replies)
+    ai_client._REJECTS_THINKING_CONFIG.clear()
 
     class FakeResp:
         def __init__(self, status, text):
@@ -150,3 +151,13 @@ def test_ai_call_is_logged(monkeypatch):
         ai_client.complete("s", "u", "explain_schedule")
         after = db.query("select count(*) as n from ai_logs")[0]["n"]
         assert after == before + 1
+
+
+def test_gemini_remembers_a_model_that_rejects_thinking_config(monkeypatch):
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="test-key")
+    calls = _fake_gemini(monkeypatch, [(400, ""), (200, "one"), (200, "two")])
+    with app.app_context():
+        assert ai_client._complete("s", "u", 100) == "one"
+        assert ai_client._complete("s", "u", 100) == "two"
+    assert calls == [("gemini-flash-lite-latest", True), ("gemini-flash-lite-latest", False),
+                     ("gemini-flash-lite-latest", False)]

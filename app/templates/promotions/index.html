@@ -5,77 +5,223 @@
   <div>
     <div class="eyebrow">Grow the cafe</div>
     <h1 class="mt-1.5">Promotion ideas</h1>
-    <p class="text-sm text-slate-500 mt-2">
-      Picked from your Clover sales and current stock. The numbers choose what to promote; AI only writes the post.
+    <p class="text-sm text-slate-500 mt-2 max-w-2xl">
+      On the left, ideas picked from your Clover sales and current stock: the numbers choose what to promote and AI only writes the post.
+      On the right, an open brainstorm for anything else.
     </p>
   </div>
 
-  {% if d.empty %}
-  <div class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-    No sales data yet. <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import Clover orders</a> to get suggestions.
-  </div>
-  {% else %}
-  <p class="text-xs text-slate-400">Based on {{ d.orders }} orders over {{ d.total_days }} days, through {{ d.data_through.strftime('%b %d, %Y') }}.</p>
+  <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+    <!-- Data-driven ideas -->
+    <div class="lg:col-span-3 space-y-4">
+      {% if d.empty %}
+      <div class="card p-4 text-sm text-slate-600">
+        No sales data yet. <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import Clover orders</a> to get suggestions.
+      </div>
+      {% else %}
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="font-display text-lg text-slate-900">From your data</h2>
+        <span class="text-xs text-slate-400 text-right">{{ d.orders }} orders, {{ d.total_days }} days, through {{ d.data_through.strftime('%b %d') }}</span>
+      </div>
 
-  {% for s in d.suggestions %}
-  <section class="card p-5 space-y-3 border-l-4 border-l-gold">
-    <div>
-      <h2 class="font-display text-lg text-slate-900">{{ s.title }}</h2>
-      <div class="text-sm text-slate-500">{{ s.when }}</div>
-    </div>
-    <div>
-      <div class="text-xs font-medium uppercase tracking-wide text-slate-400">Why</div>
-      <ul class="mt-1 space-y-1 text-sm text-slate-700 list-disc pl-5">
-        {% for e in s.evidence %}<li>{{ e }}</li>{% endfor %}
-      </ul>
-      <p class="mt-2 text-sm text-slate-500">{{ s.worth }}</p>
-    </div>
+      {% for s in d.suggestions %}
+      <section class="card p-5 space-y-3 border-l-4 border-l-gold">
+        <div>
+          <h3 class="font-display text-lg text-slate-900">{{ s.title }}</h3>
+          <div class="text-sm text-slate-500">{{ s.when }}</div>
+        </div>
+        <div>
+          <div class="text-xs font-medium uppercase tracking-wide text-slate-400">Why</div>
+          <ul class="mt-1 space-y-1 text-sm text-slate-700 list-disc pl-5">
+            {% for e in s.evidence %}<li>{{ e }}</li>{% endfor %}
+          </ul>
+          <p class="mt-2 text-sm text-slate-500">{{ s.worth }}</p>
+        </div>
 
-    {% if drafted_id == s.id and post %}
-    <div class="rounded-lg bg-cream border border-indigo-200 p-4 space-y-3 text-sm">
-      <div><div class="text-xs font-medium uppercase tracking-wide text-indigo-500">Instagram caption</div>
-        <p class="mt-1 text-slate-800">{{ post.caption }}</p></div>
-      {% if post.sign %}
-      <div><div class="text-xs font-medium uppercase tracking-wide text-indigo-500">In-store sign</div>
-        <p class="mt-1 text-slate-800">{{ post.sign }}</p></div>
+        {% if drafted_id == s.id and post %}
+        <div class="rounded-lg bg-cream border border-indigo-200 p-4 space-y-3 text-sm">
+          <div><div class="text-xs font-medium uppercase tracking-wide text-indigo-600">Instagram caption</div>
+            <p class="mt-1 text-slate-800">{{ post.caption }}</p></div>
+          {% if post.sign %}
+          <div><div class="text-xs font-medium uppercase tracking-wide text-indigo-600">In-store sign</div>
+            <p class="mt-1 text-slate-800">{{ post.sign }}</p></div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if ai_configured %}
+        <form method="post" action="{{ url_for('promotions.draft') }}" class="js-busy flex flex-wrap items-end gap-2">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="id" value="{{ s.id }}">
+          <div class="flex-1 min-w-[200px]">
+            <label for="offer-{{ s.id }}" class="block text-xs text-slate-500">Your offer (optional)</label>
+            <input id="offer-{{ s.id }}" name="offer" maxlength="200" value="{{ offer if drafted_id == s.id else '' }}"
+                   placeholder="e.g. $1 off any {{ s.item }}"
+                   class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+          </div>
+          <button type="submit" data-busy="Drafting…" class="btn-gold">
+            {{ 'Redraft post' if drafted_id == s.id and post else 'Draft the post' }}
+          </button>
+          <button type="button" class="text-sm text-indigo-600 hover:underline px-1 py-2"
+                  data-ask="Help me improve this idea: {{ s.title }} ({{ s.when }}). Suggest two other ways to run it.">Brainstorm this</button>
+        </form>
+        {% else %}
+        <p class="text-xs text-slate-400">Add an AI key to have the post drafted for you.</p>
+        {% endif %}
+      </section>
+      {% else %}
+      <div class="card p-4 text-sm text-slate-600">
+        Nothing stands out right now: no quiet stretch, quiet day or slipping item worth a promotion.
+      </div>
+      {% endfor %}
+
+      {% if d.held_back %}
+      <section class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div class="font-medium">Held back because of stock</div>
+        <ul class="mt-1 space-y-1 list-disc pl-5">
+          {% for h in d.held_back %}<li>{{ h }}</li>{% endfor %}
+        </ul>
+        <a class="inline-block mt-2 text-amber-900 underline" href="{{ url_for('inventory.reorder') }}">See the reorder list</a>
+      </section>
+      {% endif %}
       {% endif %}
     </div>
-    {% endif %}
 
-    {% if ai_configured %}
-    <form method="post" action="{{ url_for('promotions.draft') }}" class="js-busy flex flex-wrap items-end gap-2">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <input type="hidden" name="id" value="{{ s.id }}">
-      <div class="flex-1 min-w-[220px]">
-        <label for="offer-{{ s.id }}" class="block text-xs text-slate-500">Your offer (optional)</label>
-        <input id="offer-{{ s.id }}" name="offer" maxlength="200" value="{{ offer if drafted_id == s.id else '' }}"
-               placeholder="e.g. $1 off any {{ s.item }}"
-               class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+    <!-- Brainstorm chat -->
+    <aside class="lg:col-span-2 lg:sticky lg:top-20" aria-labelledby="chat-title">
+      <div class="card overflow-hidden flex flex-col h-[600px] max-h-[80vh]">
+        <div class="bg-ink-2 px-4 py-3 flex items-start justify-between gap-3">
+          <div>
+            <div class="eyebrow text-gold">Brainstorm</div>
+            <h2 id="chat-title" class="font-display text-lg text-white leading-snug">Ask for any idea</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Knows your best sellers and what's low on stock, but can go anywhere.</p>
+          </div>
+          <button type="button" id="chat-clear" class="hidden text-xs text-slate-400 hover:text-white mt-1">Clear</button>
+        </div>
+
+        {% if ai_configured %}
+        <div id="chat-log" class="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-white" aria-live="polite">
+          <div id="chat-empty" class="space-y-2">
+            <p class="text-sm text-slate-500">Try one of these, or type your own:</p>
+            {% for prompt in [
+              "Give me 3 promo ideas for a rainy weekday",
+              "A finals-week promotion for students",
+              "Write 3 Instagram post ideas for this week",
+              "How could we make Sunday afternoons busier?",
+            ] %}
+            <button type="button" data-ask="{{ prompt }}"
+                    class="block w-full text-left text-sm rounded-lg border border-slate-200 px-3 py-2 text-slate-700 hover:border-gold hover:bg-indigo-50">{{ prompt }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <form id="chat-form" class="border-t border-slate-200 p-3 flex items-end gap-2 bg-white">
+          <label for="chat-input" class="sr-only">Message</label>
+          <textarea id="chat-input" rows="1" maxlength="1500" placeholder="Ask for ideas, a caption, an event…"
+                    class="flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm max-h-32"></textarea>
+          <button type="submit" id="chat-send" class="btn-gold px-3" aria-label="Send">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+        {% else %}
+        <div class="flex-1 p-4 text-sm text-slate-500 bg-white">Add an AI key (<code class="bg-slate-100 px-1 rounded">GEMINI_API_KEY</code> or <code class="bg-slate-100 px-1 rounded">ANTHROPIC_API_KEY</code>) to brainstorm here.</div>
+        {% endif %}
       </div>
-      <button type="submit" data-busy="Drafting…"
-              class="btn-gold">
-        {{ 'Redraft post' if drafted_id == s.id and post else 'Draft the post' }}
-      </button>
-    </form>
-    {% else %}
-    <p class="text-xs text-slate-400">Add an AI key to have the post drafted for you.</p>
-    {% endif %}
-  </section>
-  {% else %}
-  <div class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
-    Nothing stands out right now: no quiet stretch, quiet day or slipping item worth a promotion.
+    </aside>
   </div>
-  {% endfor %}
-
-  {% if d.held_back %}
-  <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-    <div class="font-medium">Held back because of stock</div>
-    <ul class="mt-1 space-y-1 list-disc pl-5">
-      {% for h in d.held_back %}<li>{{ h }}</li>{% endfor %}
-    </ul>
-    <a class="inline-block mt-2 text-amber-900 underline" href="{{ url_for('inventory.reorder') }}">See the reorder list</a>
-  </section>
-  {% endif %}
-  {% endif %}
 </div>
+
+{% if ai_configured %}
+<script>
+(function () {
+  var STORE = "luxor-promo-chat";
+  var log = document.getElementById("chat-log"), empty = document.getElementById("chat-empty");
+  var form = document.getElementById("chat-form"), input = document.getElementById("chat-input");
+  var send = document.getElementById("chat-send"), clearBtn = document.getElementById("chat-clear");
+  var csrf = "{{ csrf_token() }}", url = "{{ url_for('promotions.chat') }}";
+  var history = [], busy = false;
+
+  // The conversation lives in this browser tab so it survives drafting a post
+  // (a full page reload). Storage can be unavailable; the chat still works.
+  try { history = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { history = []; }
+  function save() { try { sessionStorage.setItem(STORE, JSON.stringify(history.slice(-20))); } catch (e) {} }
+
+  function bubble(role, text, extraClass) {
+    var row = document.createElement("div");
+    row.className = "flex " + (role === "user" ? "justify-end" : "justify-start");
+    var b = document.createElement("div");
+    b.className = "max-w-[88%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap leading-relaxed " +
+      (role === "user" ? "bg-ink-2 text-white rounded-br-md" : "bg-cream border border-slate-200 text-slate-800 rounded-bl-md") +
+      (extraClass ? " " + extraClass : "");
+    b.textContent = text;   // plain text: never inject model output as HTML
+    row.appendChild(b);
+    if (role === "assistant" && !extraClass) {
+      var copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "self-end ml-1 text-[11px] text-slate-400 hover:text-slate-700";
+      copy.textContent = "Copy";
+      copy.addEventListener("click", function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () {
+          copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1500);
+        });
+      });
+      row.appendChild(copy);
+    }
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+    return row;
+  }
+
+  function render() {
+    Array.prototype.slice.call(log.children).forEach(function (c) { if (c !== empty) log.removeChild(c); });
+    empty.classList.toggle("hidden", history.length > 0);
+    clearBtn.classList.toggle("hidden", history.length === 0);
+    history.forEach(function (m) { bubble(m.role, m.content); });
+  }
+
+  function ask(text) {
+    text = (text || "").trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true; send.classList.add("opacity-60");
+    history.push({ role: "user", content: text }); save(); render();
+    input.value = ""; autosize();
+    var thinking = bubble("assistant", "Thinking…", "text-slate-400 italic");
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrf },
+      body: JSON.stringify({ messages: history })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (res) {
+      thinking.remove();
+      if (res.ok && res.j.reply) {
+        history.push({ role: "assistant", content: res.j.reply }); save(); render();
+      } else { fail(text, res.j.error); }
+    }).catch(function () { thinking.remove(); fail(text); })
+      .finally(function () { busy = false; send.disabled = false; send.classList.remove("opacity-60"); input.focus(); });
+  }
+
+  function fail(text, msg) {
+    history.pop(); save(); render();          // take the unanswered message back
+    input.value = text; autosize();
+    bubble("assistant", msg || "Couldn't reach the AI. Check your connection and try again.", "bg-red-50 border-red-200 text-red-800");
+  }
+
+  function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 128) + "px"; }
+
+  form.addEventListener("submit", function (e) { e.preventDefault(); ask(input.value); });
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); }
+  });
+  clearBtn.addEventListener("click", function () { history = []; save(); render(); input.focus(); });
+  document.querySelectorAll("[data-ask]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      ask(b.getAttribute("data-ask"));
+      if (window.innerWidth < 1024) document.getElementById("chat-title").scrollIntoView({ behavior: "smooth" });
+    });
+  });
+  render();
+})();
+</script>
+{% endif %}
 {% endblock %}

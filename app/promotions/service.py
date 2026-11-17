@@ -14,7 +14,7 @@ def suggestions(location_id) -> dict:
     orders = db.query(
         "select ordered_at, total_cents from sales_orders where location_id=%s::uuid", (location_id,))
     if not orders:
-        return {"empty": True, "suggestions": [], "held_back": []}
+        return {"empty": True, "suggestions": [], "held_back": [], "top_items": [], "low_stock": []}
 
     first = min(o["ordered_at"] for o in orders)
     last = max(o["ordered_at"] for o in orders)
@@ -49,5 +49,10 @@ def suggestions(location_id) -> dict:
     status = {i["name"]: i["status"] for i in inventory.list_ingredients(location_id)}
 
     out = calc.suggest(avg_orders, items, status, avg_ticket, RECENT_DAYS, total_days)
-    out.update(empty=False, total_days=total_days, orders=len(orders), data_through=last)
+    out.update(
+        empty=False, total_days=total_days, orders=len(orders), data_through=last,
+        avg_ticket=round(avg_ticket, 2),
+        top_items=[i["name"] for i in sorted(items, key=lambda x: x["qty"], reverse=True)[:8]],
+        low_stock=sorted(n for n, st in status.items() if st in ("reorder", "low")),
+    )
     return out

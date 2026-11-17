@@ -25,6 +25,8 @@ DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
 GEMINI_FALLBACK_MODEL = "gemini-flash-latest"
 # Per request. Two models can be tried, so the AI step is bounded at twice this.
 GEMINI_TIMEOUT_SECONDS = 30
+# Models that answered 400 to thinkingConfig in this process (the lite model does).
+_REJECTS_THINKING_CONFIG: set = set()
 
 
 def _provider() -> Optional[str]:
@@ -108,8 +110,10 @@ def _complete_gemini(system: str, user: str, max_tokens: int) -> str:
             # "thinking": a thinking model can otherwise spend the whole token
             # budget on thoughts. Models that reject the setting answer 400, and
             # get the same request without it.
-            resp = _gemini_post(model, system, user, max_tokens, thinking_off=True)
-            if resp.status_code == 400:
+            resp = _gemini_post(model, system, user, max_tokens,
+                                thinking_off=model not in _REJECTS_THINKING_CONFIG)
+            if resp.status_code == 400 and model not in _REJECTS_THINKING_CONFIG:
+                _REJECTS_THINKING_CONFIG.add(model)   # don't pay for the failed attempt again
                 resp = _gemini_post(model, system, user, max_tokens, thinking_off=False)
             resp.raise_for_status()
         except requests.RequestException as e:
