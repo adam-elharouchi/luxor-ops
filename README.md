@@ -1,7 +1,7 @@
 # Luxor Ops
 
 One place for Luxor Cafe's operations: AI-assisted staff scheduling, ingredient-level
-inventory, and a sales-vs-labor dashboard. Working prototype. See `LUXOR OPS SPEC.md`
+inventory, and promotion ideas drawn from the same data. Working prototype. See `LUXOR OPS SPEC.md`
 for the full spec and `docs/` for decisions and the build log.
 
 ## Stack
