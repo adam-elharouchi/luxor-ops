@@ -2,7 +2,7 @@
 {% block title %}Time off · Luxor Ops{% endblock %}
 {% block content %}
 <div class="max-w-lg mx-auto space-y-4">
-  <h1 class="text-xl font-semibold">Request time off</h1>
+  <h1>Request time off</h1>
 
   <form method="post" action="{{ url_for('availability.request_time_off') }}" class="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

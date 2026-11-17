@@ -91,7 +91,7 @@ def explain(schedule_id):
     if not sched:
         abort(404)
     if not ai_client.is_configured():
-        flash("AI isn't configured. Add ANTHROPIC_API_KEY to .env to enable explanations.", "error")
+        flash("AI isn't configured. Add GEMINI_API_KEY or ANTHROPIC_API_KEY to enable explanations.", "error")
     else:
         txt = service.explain_now(schedule_id)
         flash("Explanation updated." if txt else "Couldn't generate an explanation — check the API key.", "info")

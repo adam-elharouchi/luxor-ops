@@ -10,7 +10,7 @@
 </style>
 
 <div class="max-w-xl mx-auto space-y-4">
-  <h1 class="text-xl font-semibold">My Availability</h1>
+  <h1>My Availability</h1>
 
   <form method="post" action="{{ url_for('availability.submit_availability') }}" class="space-y-4">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -36,8 +36,8 @@
     <!-- Brush toolbar -->
     <div class="flex items-center gap-2 text-sm">
       <span class="text-slate-500">Paint:</span>
-      <button type="button" data-brush="available" class="rounded px-3 py-1 border border-slate-300" style="background:#d1fae5">Available</button>
-      <button type="button" data-brush="preferred" class="rounded px-3 py-1 border border-slate-300" style="background:#34d399">Preferred</button>
+      <button type="button" data-brush="available" class="rounded px-3 py-1 border border-slate-300" style="background:#EBD5B3">Available</button>
+      <button type="button" data-brush="preferred" class="rounded px-3 py-1 border border-slate-300" style="background:#BC8D53">Preferred</button>
       <button type="button" data-brush="clear" class="rounded px-3 py-1 border border-slate-300 bg-white">Clear</button>
     </div>
 
@@ -79,7 +79,7 @@
       <div id="note-parsed"></div>
     </div>
 
-    <button class="w-full rounded-md bg-indigo-600 text-white text-sm font-medium py-2.5 hover:bg-indigo-700">Submit availability</button>
+    <button class="btn-gold w-full py-2.5">Submit availability</button>
   </form>
 </div>
 

@@ -2,7 +2,7 @@
 {% block title %}Reorder · Luxor Ops{% endblock %}
 {% block content %}
 <div class="space-y-5">
-  <h1 class="text-xl font-semibold">Reorder list</h1>
+  <h1>Reorder list</h1>
   <a href="{{ url_for('inventory.ingredients') }}" class="text-sm text-slate-500 hover:underline">&larr; Inventory</a>
   <p class="text-sm text-slate-500">Ingredients at or below their reorder point. Suggested order = par level &minus; estimated stock.</p>
 
@@ -21,7 +21,7 @@
           <td class="text-right font-semibold">{{ i.suggested_qty }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="px-3 py-4 text-sm text-green-700">Nothing to reorder — all ingredients above their reorder point. 🎉</td></tr>
+        <tr><td colspan="5" class="px-3 py-4 text-sm text-green-700">Nothing to reorder — all ingredients above their reorder point.</td></tr>
         {% endfor %}
       </tbody>
     </table>

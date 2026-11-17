@@ -2,82 +2,113 @@
 {% block title %}Home · Luxor Ops{% endblock %}
 {% block content %}
 {% if current_user.role == 'owner' %}
-  <div class="space-y-6">
-    <h1 class="text-xl font-semibold">Welcome, {{ current_user.name }}</h1>
+<div class="space-y-8">
+  <div>
+    <div class="eyebrow">Luxor Cafe · Cambridge</div>
+    <h1 class="mt-1.5 text-3xl">Welcome back, {{ current_user.name.split()[0] }}</h1>
+  </div>
 
-    <div class="grid grid-cols-2 gap-3">
-      <a href="{{ url_for('people.staff_list') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold">{{ m.staff }}</div>
-        <div class="text-sm text-slate-500">active staff</div>
-      </a>
-      <a href="{{ url_for('scheduling.schedule') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
+  <section class="space-y-3">
+    <div class="flex items-baseline justify-between">
+      <h2 class="font-display text-lg text-slate-900">Run the cafe</h2>
+      <span class="text-xs text-slate-400">Staffing and stock</span>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <a href="{{ url_for('scheduling.schedule') }}" class="card p-4 group hover:border-gold/60">
+        <div class="text-xs text-slate-500">Next week's schedule</div>
         {% if m.has_schedule %}
-        <div class="text-2xl font-semibold {{ 'text-amber-600' if m.gaps else 'text-green-600' }}">{{ m.gaps }}</div>
-        <div class="text-sm text-slate-500">open gaps next week</div>
+        <div class="mt-2 font-display text-3xl {{ 'text-amber-700' if m.gaps else 'text-slate-900' }}">{{ m.gaps }}</div>
+        <div class="text-sm {{ 'text-amber-700' if m.gaps else 'text-green-700' }}">{{ 'open gaps' if m.gaps else 'no gaps, fully covered' }}</div>
         {% else %}
-        <div class="text-base font-semibold text-indigo-600">Generate &rarr;</div>
-        <div class="text-sm text-slate-500">no schedule yet</div>
+        <div class="mt-2 font-display text-xl text-slate-900">Not built yet</div>
+        <div class="text-sm text-indigo-600 group-hover:underline">Generate &rarr;</div>
         {% endif %}
       </a>
-      <a href="{{ url_for('inventory.reorder') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold {{ 'text-red-600' if m.reorder }}">{{ m.reorder }}</div>
-        <div class="text-sm text-slate-500">ingredients to reorder</div>
+      <a href="{{ url_for('people.staff_list') }}" class="card p-4 hover:border-gold/60">
+        <div class="text-xs text-slate-500">Team</div>
+        <div class="mt-2 font-display text-3xl text-slate-900">{{ m.staff }}</div>
+        <div class="text-sm text-slate-500">active staff</div>
       </a>
-      <a href="{{ url_for('inventory.variance') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300 flex flex-col justify-center">
-        <div class="text-base font-semibold text-indigo-600">Variance &rarr;</div>
-        <div class="text-sm text-slate-500">where money leaks</div>
+      <a href="{{ url_for('inventory.reorder') }}" class="card p-4 hover:border-gold/60">
+        <div class="text-xs text-slate-500">Stock</div>
+        <div class="mt-2 font-display text-3xl {{ 'text-red-700' if m.reorder else 'text-slate-900' }}">{{ m.reorder }}</div>
+        <div class="text-sm {{ 'text-red-700' if m.reorder else 'text-green-700' }}">{{ 'to reorder' if m.reorder else 'all stocked' }}</div>
+      </a>
+      <a href="{{ url_for('inventory.variance') }}" class="card p-4 group hover:border-gold/60">
+        <div class="text-xs text-slate-500">Variance</div>
+        <div class="mt-2 font-display text-xl text-slate-900">Where stock goes missing</div>
+        <div class="text-sm text-indigo-600 group-hover:underline">See report &rarr;</div>
       </a>
     </div>
+  </section>
 
-    <div class="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 class="font-semibold mb-2 text-sm">Manage</h2>
-      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('scheduling.schedule') }}">Schedule</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('people.staff_list') }}">Staff &amp; positions</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('availability.dashboard') }}">Availability</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('inventory.ingredients') }}">Inventory</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('promotions.index') }}">Promotion ideas</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import Clover / Sling data</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('settings.settings_home') }}">Settings</a>
-      </div>
+  <section class="space-y-3">
+    <div class="flex items-baseline justify-between">
+      <h2 class="font-display text-lg text-slate-900">Grow the cafe</h2>
+      <span class="text-xs text-slate-400">From your Clover sales</span>
     </div>
-  </div>
-{% else %}
-  <div class="max-w-lg mx-auto space-y-4">
-    <h1 class="text-xl font-semibold">My profile</h1>
-    <div class="grid grid-cols-3 gap-3">
-      <a href="{{ url_for('scheduling.my_shifts') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">My Shifts</div>
-        <div class="text-slate-400 text-xs">Your published shifts</div>
-      </a>
-      <a href="{{ url_for('availability.my_availability') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">My Availability</div>
-        <div class="text-slate-400 text-xs">When you can work</div>
-      </a>
-      <a href="{{ url_for('availability.my_time_off') }}" class="rounded-lg border border-slate-200 bg-white p-4 text-sm hover:border-indigo-300">
-        <div class="font-medium">Time off</div>
-        <div class="text-slate-400 text-xs">Request days off</div>
-      </a>
-    </div>
-    {% if profile %}
-    <div class="rounded-lg border border-slate-200 bg-white p-4 space-y-3 text-sm">
-      <div><span class="text-slate-400">Name</span><div class="font-medium">{{ profile.name }}</div></div>
-      <div><span class="text-slate-400">Email</span><div>{{ profile.email }}</div></div>
-      <div class="flex gap-6">
-        <div><span class="text-slate-400">Rate</span><div>{% if profile.hourly_rate %}${{ '%.2f'|format(profile.hourly_rate) }}{% else %}&mdash;{% endif %}</div></div>
-        <div><span class="text-slate-400">Max h/wk</span><div>{{ profile.max_hours_per_week }}</div></div>
-        <div><span class="text-slate-400">Min h/wk</span><div>{{ profile.min_hours_per_week if profile.min_hours_per_week is not none else '—' }}</div></div>
-      </div>
-      <div><span class="text-slate-400">Positions</span><div>{{ profile.positions|join(', ') if profile.positions else '—' }}</div></div>
-      <div><span class="text-slate-400">Qualifications</span>
-        <div class="mt-0.5">
-          {% if profile.can_open %}<span class="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700">open</span>{% endif %}
-          {% if profile.can_close %}<span class="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
-          {% if not profile.can_open and not profile.can_close %}&mdash;{% endif %}
+    <a href="{{ url_for('promotions.index') }}" class="block rounded-xl bg-ink-2 text-slate-200 p-5 sm:p-6 group">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div class="flex-1">
+          <div class="eyebrow text-gold">Promotion ideas</div>
+          <div class="mt-1.5 font-display text-xl text-white">Quiet hours, slow days and items worth a push</div>
+          <p class="mt-1 text-sm text-slate-400">Each idea shows the numbers behind it, skips anything low on stock, and drafts the post for you.</p>
         </div>
+        <span class="btn-gold shrink-0 group-hover:bg-gold-dark">See ideas &rarr;</span>
+      </div>
+    </a>
+  </section>
+
+  <section class="card p-4">
+    <h2 class="text-xs font-medium uppercase tracking-wider text-slate-400 mb-2">More</h2>
+    <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+      <a class="text-indigo-600 hover:underline" href="{{ url_for('availability.dashboard') }}">Availability &amp; time off</a>
+      <a class="text-indigo-600 hover:underline" href="{{ url_for('inventory.ingredients') }}">Ingredients</a>
+      <a class="text-indigo-600 hover:underline" href="{{ url_for('people.positions_list') }}">Positions</a>
+      <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import Clover / Sling data</a>
+      <a class="text-indigo-600 hover:underline" href="{{ url_for('settings.settings_home') }}">Settings</a>
+    </div>
+  </section>
+</div>
+{% else %}
+<div class="max-w-lg mx-auto space-y-6">
+  <div>
+    <div class="eyebrow">Luxor Cafe team</div>
+    <h1 class="mt-1.5 text-3xl">Hi, {{ current_user.name.split()[0] }}</h1>
+  </div>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <a href="{{ url_for('scheduling.my_shifts') }}" class="card p-4 hover:border-gold/60">
+      <div class="font-medium text-slate-900">My shifts</div>
+      <div class="text-slate-500 text-xs mt-0.5">Your published schedule</div>
+    </a>
+    <a href="{{ url_for('availability.my_availability') }}" class="card p-4 hover:border-gold/60">
+      <div class="font-medium text-slate-900">My availability</div>
+      <div class="text-slate-500 text-xs mt-0.5">When you can work</div>
+    </a>
+    <a href="{{ url_for('availability.my_time_off') }}" class="card p-4 hover:border-gold/60">
+      <div class="font-medium text-slate-900">Time off</div>
+      <div class="text-slate-500 text-xs mt-0.5">Request days off</div>
+    </a>
+  </div>
+  {% if profile %}
+  <div class="card p-5 space-y-4 text-sm">
+    <div><div class="text-xs text-slate-500">Name</div><div class="font-medium text-slate-900">{{ profile.name }}</div></div>
+    <div><div class="text-xs text-slate-500">Email</div><div>{{ profile.email }}</div></div>
+    <div class="grid grid-cols-3 gap-4">
+      <div><div class="text-xs text-slate-500">Rate</div><div>{% if profile.hourly_rate %}${{ '%.2f'|format(profile.hourly_rate) }}{% else %}&mdash;{% endif %}</div></div>
+      <div><div class="text-xs text-slate-500">Max h/wk</div><div>{{ profile.max_hours_per_week }}</div></div>
+      <div><div class="text-xs text-slate-500">Min h/wk</div><div>{{ profile.min_hours_per_week if profile.min_hours_per_week is not none else '—' }}</div></div>
+    </div>
+    <div><div class="text-xs text-slate-500">Positions</div><div>{{ profile.positions|join(', ') if profile.positions else '—' }}</div></div>
+    <div><div class="text-xs text-slate-500">Can</div>
+      <div class="mt-1 flex gap-1.5">
+        {% if profile.can_open %}<span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800">open</span>{% endif %}
+        {% if profile.can_close %}<span class="text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">close</span>{% endif %}
+        {% if not profile.can_open and not profile.can_close %}&mdash;{% endif %}
       </div>
     </div>
-    {% endif %}
   </div>
+  {% endif %}
+</div>
 {% endif %}
 {% endblock %}

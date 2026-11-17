@@ -5,7 +5,7 @@
 <div class="space-y-5">
   <!-- Header + week nav -->
   <div class="flex items-center justify-between gap-2">
-    <h1 class="text-xl font-semibold">Schedule</h1>
+    <h1>Schedule</h1>
     <div class="flex items-center gap-2 text-sm">
       <a href="{{ url_for('scheduling.schedule', week=prev_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&larr;</a>
       <span class="text-slate-600">Week of {{ week.strftime('%b %d, %Y') }}</span>
@@ -21,11 +21,11 @@
       <div class="flex-1"></div>
       <form method="post" action="{{ url_for('scheduling.regenerate', schedule_id=schedule.id) }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button data-busy="Generating…" class="rounded-md bg-slate-800 text-white text-sm px-3 py-1.5 hover:bg-slate-900">Regenerate</button>
+        <button data-busy="Generating…" class="btn-gold py-1.5">Regenerate</button>
       </form>
       <form method="post" action="{{ url_for('scheduling.publish', schedule_id=schedule.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="rounded-md bg-indigo-600 text-white text-sm px-3 py-1.5 hover:bg-indigo-700">Publish</button>
+        <button class="rounded-lg bg-ink-2 text-white text-sm font-medium px-4 py-1.5 hover:bg-ink">Publish</button>
       </form>
       <a href="{{ url_for('scheduling.export_csv', schedule_id=schedule.id) }}" class="text-sm text-indigo-600 hover:underline">Export CSV</a>
     {% else %}
@@ -34,7 +34,7 @@
       <form method="post" action="{{ url_for('scheduling.generate') }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <input type="hidden" name="week" value="{{ wk }}">
-        <button data-busy="Generating… (a few seconds)" class="rounded-md bg-indigo-600 text-white text-sm font-medium px-4 py-2 hover:bg-indigo-700">Generate schedule</button>
+        <button data-busy="Generating… (a few seconds)" class="btn-gold">Generate schedule</button>
       </form>
     {% endif %}
   </div>
@@ -53,7 +53,7 @@
   <!-- AI summary -->
   <div class="rounded-lg border border-slate-200 bg-white p-4">
     <div class="flex items-center justify-between mb-1">
-      <h2 class="font-semibold text-sm">AI summary</h2>
+      <h2 class="font-display text-base text-slate-900">AI summary</h2>
       {% if ai_configured %}
       <form method="post" action="{{ url_for('scheduling.explain', schedule_id=schedule.id) }}" class="js-busy">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -66,20 +66,20 @@
     {% elif ai_configured %}
     <p class="text-sm text-slate-400">Click &ldquo;Explain this schedule&rdquo; for a plain-English summary.</p>
     {% else %}
-    <p class="text-sm text-slate-400">Add <code class="bg-slate-100 px-1 rounded">ANTHROPIC_API_KEY</code> to <code class="bg-slate-100 px-1 rounded">.env</code> for a plain-English summary of coverage gaps and fairness.</p>
+    <p class="text-sm text-slate-400">Add an AI key (<code class="bg-slate-100 px-1 rounded">GEMINI_API_KEY</code> or <code class="bg-slate-100 px-1 rounded">ANTHROPIC_API_KEY</code>) for a plain-English summary of coverage gaps and fairness.</p>
     {% endif %}
   </div>
 
   <!-- Coverage strip -->
   <div class="rounded-lg border border-slate-200 bg-white p-4 overflow-x-auto">
-    <h2 class="font-semibold mb-2 text-sm">Coverage by hour <span class="font-normal text-slate-400">(green = ideal, amber = min, red = short)</span></h2>
+    <h2 class="font-display text-base text-slate-900 mb-2">Coverage by hour <span class="font-normal text-slate-400">(green = ideal, amber = min, red = short)</span></h2>
     <div class="space-y-1 min-w-[560px]">
       {% for d in coverage %}
       <div class="flex items-center gap-1 text-[10px]">
         <span class="w-8 text-slate-500">{{ d.label }}</span>
         {% for h in d.hours %}
         <div class="flex-1 text-center rounded py-0.5
-          {{ 'bg-green-200' if h.color=='green' else 'bg-amber-200' if h.color=='amber' else 'bg-red-300' }}"
+          {{ 'bg-green-100 text-green-900' if h.color=='green' else 'bg-amber-100 text-amber-900' if h.color=='amber' else 'bg-red-200 text-red-900' }}"
           title="{{ '%02d:00'|format(h.hour) }} — {{ h.filled }} on / min {{ h.req_min }}, ideal {{ h.req_ideal }}">
           {{ h.filled }}
         </div>
@@ -94,7 +94,7 @@
     <table class="w-full text-sm min-w-[720px]">
       <thead class="text-left text-slate-400 border-b border-slate-100">
         <tr>
-          <th class="py-2 px-3 font-medium">Staff</th>
+          <th class="py-2.5 px-3 font-medium sticky left-0 bg-white">Staff</th>
           {% for d in week_dates %}
           <th class="font-medium text-center">{{ day_labels[loop.index0] }} <span class="text-slate-300">{{ d.strftime('%m/%d') }}</span></th>
           {% endfor %}
@@ -103,12 +103,12 @@
       <tbody>
         {% for e in employees %}
         <tr class="border-t border-slate-100 align-top">
-          <td class="py-2 px-3 font-medium whitespace-nowrap">{{ e.name }}</td>
+          <td class="py-2 px-3 font-medium text-slate-900 whitespace-nowrap sticky left-0 bg-white">{{ e.name }}</td>
           {% for day in range(7) %}
           <td class="px-1 py-1 text-center">
             {% for s in cell.get(e.id|string, {}).get(day, []) %}
-            <div class="rounded bg-indigo-50 border border-indigo-100 px-1 py-1 mb-1 text-xs">
-              <div class="font-medium">{{ s.start_datetime.strftime('%H:%M') }}–{{ s.end_datetime.strftime('%H:%M') }}</div>
+            <div class="rounded-md bg-indigo-50 border border-indigo-200/70 px-1 py-1 mb-1 text-xs">
+              <div class="font-medium text-slate-900">{{ s.start_datetime.strftime('%H:%M') }}–{{ s.end_datetime.strftime('%H:%M') }}</div>
               <div class="text-slate-400">{{ s.position_name or '' }}
                 {% if s.is_opener %}<span class="text-green-700">O</span>{% endif %}
                 {% if s.is_closer %}<span class="text-blue-700">C</span>{% endif %}
@@ -164,7 +164,7 @@
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
     <!-- Fairness -->
     <div class="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 class="font-semibold mb-2 text-sm">Fairness</h2>
+      <h2 class="font-display text-base text-slate-900 mb-2">Fairness</h2>
       <table class="w-full text-sm">
         <thead class="text-left text-slate-400"><tr><th class="font-medium">Staff</th><th class="text-right font-medium">Hours</th><th class="text-right font-medium">Target</th><th class="text-right font-medium">O/C/Wk</th></tr></thead>
         <tbody>
@@ -182,7 +182,7 @@
 
     <!-- Unfilled -->
     <div class="rounded-lg border border-slate-200 bg-white p-4">
-      <h2 class="font-semibold mb-2 text-sm">Gaps ({{ unfilled|length }})</h2>
+      <h2 class="font-display text-base text-slate-900 mb-2">Gaps ({{ unfilled|length }})</h2>
       {% if unfilled %}
       <div class="space-y-1 max-h-64 overflow-y-auto text-sm">
         {% for u in unfilled %}
@@ -193,7 +193,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <p class="text-sm text-green-700">All coverage met. 🎉</p>
+      <p class="text-sm text-green-700">All coverage met.</p>
       {% endif %}
     </div>
   </div>

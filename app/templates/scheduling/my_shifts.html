@@ -3,7 +3,7 @@
 {% block content %}
 <div class="max-w-lg mx-auto space-y-4">
   <div class="flex items-center justify-between">
-    <h1 class="text-xl font-semibold">My Shifts</h1>
+    <h1>My Shifts</h1>
     <div class="flex items-center gap-2 text-sm">
       <a href="{{ url_for('scheduling.my_shifts', week=prev_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&larr;</a>
       <span class="text-slate-600">{{ week.strftime('%b %d') }}</span>

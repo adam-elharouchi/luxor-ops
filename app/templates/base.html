@@ -3,59 +3,178 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0D0D0D">
   <title>{% block title %}Luxor Ops{% endblock %}</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Prata&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    // Luxor Cafe brand (luxorcafee.com): near-black, charcoal, gold #BC8D53, Prata
+    // headings. Templates use Tailwind's `indigo` for accents and `slate` for
+    // neutrals, so those two scales are remapped here to the brand's gold and
+    // warm greys; every screen picks up the theme without per-page changes.
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+            display: ["Prata", "Georgia", "serif"],
+          },
+          colors: {
+            indigo: {
+              50: "#FBF6EF", 100: "#F5EAD9", 200: "#EBD5B3", 300: "#DDBB8A", 400: "#CDA36B",
+              500: "#BC8D53", 600: "#8F6838", 700: "#74532C", 800: "#5A4123", 900: "#42301B",
+            },
+            slate: {
+              50: "#FAF8F5", 100: "#F3EFE9", 200: "#E7E1D8", 300: "#D3CABD", 400: "#8C8276",
+              500: "#6F665B", 600: "#574F46", 700: "#403A33", 800: "#26221E", 900: "#171412",
+            },
+            gold: { DEFAULT: "#BC8D53", dark: "#A57A43", light: "#D9BC93" },
+            ink: { DEFAULT: "#0D0D0D", 2: "#1A1A1A", 3: "#2A2826" },
+            cream: "#F6F2EB",
+          },
+          boxShadow: { card: "0 1px 2px rgba(23,20,18,.04), 0 1px 3px rgba(23,20,18,.06)" },
+        },
+      },
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      h1 { @apply font-display text-[1.65rem] leading-tight text-slate-900 font-normal; }
+      a, button, summary { @apply transition-colors; }
+      :focus-visible { @apply outline-none ring-2 ring-gold/60 ring-offset-1 ring-offset-cream rounded-md; }
+      input[type=text], input[type=email], input[type=number], input[type=password], input[type=time],
+      input[type=date], input[type=datetime-local], input:not([type]), select, textarea {
+        @apply bg-white focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none;
+      }
+      input[type=checkbox] { accent-color: #BC8D53; }
+      table thead th { @apply text-[11px] uppercase tracking-wider; }
+    }
+    @layer components {
+      .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
+      .btn-gold { @apply inline-flex items-center justify-center rounded-lg bg-gold px-4 py-2 text-sm font-medium text-ink-2 hover:bg-gold-dark; }
+      .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.14em] text-gold-dark; }
+    }
+    /* Existing pages draw cards as `rounded-lg border border-slate-200 bg-white`;
+       give those the same soft lift as .card. */
+    .rounded-lg.border.bg-white { box-shadow: 0 1px 2px rgba(23,20,18,.04), 0 1px 3px rgba(23,20,18,.06); border-radius: .75rem; }
+    /* "+ Add …" toggles already carry their own "+"; hide the browser's triangle. */
+    summary { list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    .htmx-indicator { display: none }
+    .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline }
+  </style>
   <script src="https://unpkg.com/htmx.org@2.0.3"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-  <header class="bg-white border-b border-slate-200">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <a href="{{ url_for('main.index') }}" class="font-semibold text-lg">Luxor Ops</a>
-      {% if current_user %}
-      <nav class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm justify-end">
-        <a href="{{ url_for('main.index') }}" class="text-slate-600 hover:text-slate-900">Home</a>
-        {% if current_user.role == 'owner' %}
-          <a href="{{ url_for('people.staff_list') }}" class="text-slate-600 hover:text-slate-900">Staff</a>
-          <a href="{{ url_for('scheduling.schedule') }}" class="text-slate-600 hover:text-slate-900">Schedule</a>
-          <a href="{{ url_for('inventory.ingredients') }}" class="text-slate-600 hover:text-slate-900">Inventory</a>
-          <a href="{{ url_for('availability.dashboard') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
-          <a href="{{ url_for('promotions.index') }}" class="text-slate-600 hover:text-slate-900">Promotions</a>
-          <a href="{{ url_for('settings.settings_home') }}" class="text-slate-600 hover:text-slate-900">Settings</a>
-        {% else %}
-          <a href="{{ url_for('scheduling.my_shifts') }}" class="text-slate-600 hover:text-slate-900">My Shifts</a>
-          <a href="{{ url_for('availability.my_availability') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
-          <a href="{{ url_for('inventory.count') }}" class="text-slate-600 hover:text-slate-900">Count</a>
-        {% endif %}
-        <span class="hidden sm:inline text-slate-300">|</span>
-        <span class="hidden sm:inline text-slate-500">{{ current_user.name }}</span>
-        <span class="text-xs px-1.5 py-0.5 rounded {{ 'bg-indigo-100 text-indigo-700' if current_user.role == 'owner' else 'bg-slate-100 text-slate-600' }}">{{ current_user.role }}</span>
-        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="text-slate-400 hover:text-slate-700">Sign out</button>
-        </form>
+<body class="bg-cream text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+  {% set bp = request.blueprint %}
+  {% if current_user and current_user.role == 'owner' %}
+    {% set nav = [
+      ('main.index', 'Home', 'main'),
+      ('scheduling.schedule', 'Schedule', 'scheduling'),
+      ('people.staff_list', 'Staff', 'people'),
+      ('availability.dashboard', 'Availability', 'availability'),
+      ('inventory.ingredients', 'Inventory', 'inventory'),
+      ('promotions.index', 'Promotions', 'promotions'),
+      ('settings.settings_home', 'Settings', 'settings'),
+    ] %}
+  {% elif current_user %}
+    {% set nav = [
+      ('main.index', 'Home', 'main'),
+      ('scheduling.my_shifts', 'My Shifts', 'scheduling'),
+      ('availability.my_availability', 'Availability', 'availability'),
+      ('inventory.count', 'Count', 'inventory'),
+    ] %}
+  {% else %}
+    {% set nav = [] %}
+  {% endif %}
+
+  <header class="bg-ink text-slate-200 sticky top-0 z-30 border-b border-white/5">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-4">
+      <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 shrink-0" aria-label="Luxor Ops home">
+        <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="109" height="32" class="h-8 w-auto">
+        <span class="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400 border-l border-white/15 pl-2.5">Ops</span>
+      </a>
+
+      {% if nav %}
+      <nav class="hidden lg:flex items-center gap-0.5 text-sm ml-2 whitespace-nowrap" aria-label="Main">
+        {% for endpoint, label, owner_bp in nav %}
+          {% set active = (bp == owner_bp) %}
+          <a href="{{ url_for(endpoint) }}"
+             class="px-3 py-1.5 rounded-md {{ 'text-gold bg-white/[0.06]' if active else 'text-slate-300 hover:text-white hover:bg-white/[0.04]' }}"
+             {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
       </nav>
+      {% endif %}
+
+      <div class="flex-1"></div>
+
+      {% if current_user %}
+      <div class="hidden lg:flex items-center gap-3 text-sm whitespace-nowrap">
+        <span class="hidden xl:inline text-slate-400">{{ current_user.name }}</span>
+        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border {{ 'border-gold/50 text-gold' if current_user.role == 'owner' else 'border-white/15 text-slate-400' }}">{{ current_user.role }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="text-slate-400 hover:text-white">Sign out</button>
+        </form>
+      </div>
+      <button type="button" id="nav-toggle" class="lg:hidden -mr-2 p-2 text-slate-300 hover:text-white" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
       {% else %}
-      <span class="text-xs text-slate-400">prototype</span>
+      <span class="text-[10px] uppercase tracking-[0.2em] text-slate-500">Prototype</span>
       {% endif %}
     </div>
+
+    {% if current_user %}
+    <div id="mobile-nav" class="lg:hidden hidden border-t border-white/5 bg-ink-2">
+      <nav class="max-w-5xl mx-auto px-4 py-2 flex flex-col text-sm" aria-label="Main">
+        {% for endpoint, label, owner_bp in nav %}
+          {% set active = (bp == owner_bp) %}
+          <a href="{{ url_for(endpoint) }}" class="py-2.5 {{ 'text-gold' if active else 'text-slate-300' }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+        <div class="flex items-center justify-between py-3 mt-1 border-t border-white/5">
+          <span class="text-slate-400">{{ current_user.name }} · {{ current_user.role }}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="text-slate-300 hover:text-white">Sign out</button>
+          </form>
+        </div>
+      </nav>
+    </div>
+    {% endif %}
   </header>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
-    <div class="max-w-4xl mx-auto px-4 pt-4 space-y-2">
+    <div class="max-w-5xl w-full mx-auto px-4 pt-5 space-y-2">
       {% for category, msg in messages %}
-      <div class="rounded-md px-3 py-2 text-sm {{ 'bg-red-50 text-red-700 border border-red-200' if category == 'error' else 'bg-slate-100 text-slate-700 border border-slate-200' }}">{{ msg }}</div>
+      <div class="rounded-lg px-4 py-2.5 text-sm border {{ 'bg-red-50 text-red-800 border-red-200' if category == 'error' else 'bg-white text-slate-700 border-slate-200 border-l-4 border-l-gold' }}" role="status">{{ msg }}</div>
       {% endfor %}
     </div>
     {% endif %}
   {% endwith %}
 
-  <main class="max-w-4xl mx-auto px-4 py-6">
+  <main class="max-w-5xl w-full mx-auto px-4 py-7 flex-1">
     {% block content %}{% endblock %}
   </main>
 
-  <style>.htmx-indicator{display:none}.htmx-request .htmx-indicator,.htmx-request.htmx-indicator{display:inline}</style>
+  <footer class="max-w-5xl w-full mx-auto px-4 py-6 text-xs text-slate-400 flex items-center justify-between">
+    <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="82" height="24" class="h-6 w-auto opacity-80">
+    <span>Cambridge, MA</span>
+  </footer>
+
   <script>
+    // Mobile menu.
+    (function () {
+      var btn = document.getElementById("nav-toggle"), menu = document.getElementById("mobile-nav");
+      if (!btn || !menu) return;
+      btn.addEventListener("click", function () {
+        var open = menu.classList.toggle("hidden") === false;
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    })();
     // Loading state: forms with class "js-busy" disable their submit button and
     // swap its label (data-busy) while the request is in flight.
     document.addEventListener("submit", function (e) {
