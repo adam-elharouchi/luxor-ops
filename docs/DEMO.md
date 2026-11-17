@@ -7,8 +7,6 @@ more sales: promotion ideas). Both run off the same data.
 ## Before you start
 - Open https://luxor-ops.onrender.com a few minutes early. The free server
   sleeps when idle and takes up to a minute to wake.
-- Enter the access code (Render dashboard → luxor-ops → Environment →
-  `DEMO_ACCESS_CODE`).
 - "Generate" takes 15–30 seconds on the hosted site. Say so before you click.
 - Running locally instead: `source .venv/bin/activate && python wsgi.py`.
 
