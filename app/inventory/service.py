@@ -53,14 +53,40 @@ def estimated_stock(ingredient_id) -> Optional[float]:
     )
 
 
+# Usage of one ingredient since a point in time, from sales through the recipes.
+_USAGE_SQL = """
+    select coalesce(sum(sli.quantity * r.quantity), 0)
+    from recipes r
+    join menu_items mi on mi.id = r.menu_item_id
+    join sales_line_items sli on sli.clover_item_id = mi.clover_item_id
+    join sales_orders so on so.id = sli.order_id
+    where r.ingredient_id = i.id and so.ordered_at > {after}{until}
+"""
+
+
 def list_ingredients(location_id):
+    """Every ingredient with its estimated stock and status, in one query (the
+    per-ingredient helpers above cost three round trips each)."""
     rows = db.query(
-        "select * from ingredients where location_id=%s::uuid order by storage_area nulls last, name",
+        f"""
+        with last_count as (
+            select distinct on (ingredient_id) ingredient_id, counted_qty, counted_at
+            from stock_counts order by ingredient_id, counted_at desc
+        )
+        select i.*, lc.counted_qty as _last_qty,
+               (select coalesce(sum(d.qty), 0) from deliveries d
+                 where d.ingredient_id = i.id and d.received_at > lc.counted_at) as _delivered,
+               ({_USAGE_SQL.format(after="lc.counted_at", until="")}) as _used
+        from ingredients i left join last_count lc on lc.ingredient_id = i.id
+        where i.location_id=%s::uuid
+        order by i.storage_area nulls last, i.name
+        """,
         (location_id,))
     out = []
     for r in rows:
-        est = estimated_stock(r["id"])
         d = dict(r)
+        last_qty, delivered, used = d.pop("_last_qty"), d.pop("_delivered"), d.pop("_used")
+        est = None if last_qty is None else calc.estimated_stock(_num(last_qty), _num(delivered), _num(used))
         d["estimated_stock"] = round(est, 1) if est is not None else None
         d["status"] = calc.status(est, _num(r["reorder_point"]), _num(r["par_level"]))
         out.append(d)
@@ -80,36 +106,36 @@ def reorder_list(location_id):
 # ---- variance --------------------------------------------------------------
 
 def variance_report(location_id):
-    rows = db.query("select * from ingredients where location_id=%s::uuid", (location_id,))
+    """Expected vs counted stock between each ingredient's last two counts."""
+    rows = db.query(
+        f"""
+        with ranked as (
+            select ingredient_id, counted_qty, counted_at,
+                   row_number() over (partition by ingredient_id order by counted_at desc) as rn
+            from stock_counts
+        )
+        select i.name, i.unit, i.unit_cost,
+               recent.counted_qty as recent_qty, recent.counted_at as recent_at,
+               prev.counted_qty as prev_qty, prev.counted_at as prev_at,
+               (select coalesce(sum(d.qty), 0) from deliveries d
+                 where d.ingredient_id = i.id and d.received_at > prev.counted_at
+                   and d.received_at <= recent.counted_at) as delivered,
+               ({_USAGE_SQL.format(after="prev.counted_at", until=" and so.ordered_at <= recent.counted_at")}) as used
+        from ingredients i
+        join ranked recent on recent.ingredient_id = i.id and recent.rn = 1
+        join ranked prev on prev.ingredient_id = i.id and prev.rn = 2
+        where i.location_id=%s::uuid
+        """,
+        (location_id,))
     out = []
     for r in rows:
-        counts = db.query(
-            "select counted_qty, counted_at from stock_counts where ingredient_id=%s::uuid "
-            "order by counted_at desc limit 2", (r["id"],))
-        if len(counts) < 2:
-            continue
-        recent, prev = counts[0], counts[1]
-        deliveries_between = _num(db.query(
-            "select coalesce(sum(qty),0) as q from deliveries where ingredient_id=%s::uuid "
-            "and received_at > %s and received_at <= %s",
-            (r["id"], prev["counted_at"], recent["counted_at"]))[0]["q"])
-        usage_between = _num(db.query(
-            """
-            select coalesce(sum(sli.quantity * rc.quantity), 0) as u
-            from sales_line_items sli
-            join sales_orders so on so.id = sli.order_id
-            join menu_items mi on mi.clover_item_id = sli.clover_item_id
-            join recipes rc on rc.menu_item_id = mi.id
-            where rc.ingredient_id=%s::uuid and so.ordered_at > %s and so.ordered_at <= %s
-            """,
-            (r["id"], prev["counted_at"], recent["counted_at"]))[0]["u"])
-        expected = _num(prev["counted_qty"]) + deliveries_between - usage_between
-        var_units = calc.variance(expected, _num(recent["counted_qty"]))
+        expected = _num(r["prev_qty"]) + _num(r["delivered"]) - _num(r["used"])
+        var_units = calc.variance(expected, _num(r["recent_qty"]))
         out.append({
             "name": r["name"], "unit": r["unit"],
             "variance_units": round(var_units, 1),
             "variance_dollars": calc.to_dollars(var_units, _num(r["unit_cost"])),
-            "period_start": prev["counted_at"], "period_end": recent["counted_at"],
+            "period_start": r["prev_at"], "period_end": r["recent_at"],
         })
     out.sort(key=lambda x: abs(x["variance_dollars"]), reverse=True)
     return out

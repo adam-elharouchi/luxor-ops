@@ -19,6 +19,7 @@
           <a href="{{ url_for('scheduling.schedule') }}" class="text-slate-600 hover:text-slate-900">Schedule</a>
           <a href="{{ url_for('inventory.ingredients') }}" class="text-slate-600 hover:text-slate-900">Inventory</a>
           <a href="{{ url_for('availability.dashboard') }}" class="text-slate-600 hover:text-slate-900">Availability</a>
+          <a href="{{ url_for('promotions.index') }}" class="text-slate-600 hover:text-slate-900">Promotions</a>
           <a href="{{ url_for('settings.settings_home') }}" class="text-slate-600 hover:text-slate-900">Settings</a>
         {% else %}
           <a href="{{ url_for('scheduling.my_shifts') }}" class="text-slate-600 hover:text-slate-900">My Shifts</a>
