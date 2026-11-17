@@ -5,18 +5,10 @@
   <div class="space-y-6">
     <h1 class="text-xl font-semibold">Welcome, {{ current_user.name }}</h1>
 
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+    <div class="grid grid-cols-2 gap-3">
       <a href="{{ url_for('people.staff_list') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
         <div class="text-2xl font-semibold">{{ m.staff }}</div>
         <div class="text-sm text-slate-500">active staff</div>
-      </a>
-      <a href="{{ url_for('sales.dashboard') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold">${{ m.week_rev }}</div>
-        <div class="text-sm text-slate-500">revenue this week</div>
-      </a>
-      <a href="{{ url_for('sales.dashboard') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
-        <div class="text-2xl font-semibold {{ 'text-red-600' if m.labor_pct and m.labor_pct > 35 }}">{{ m.labor_pct if m.labor_pct is not none else '—' }}%</div>
-        <div class="text-sm text-slate-500">labor % of revenue</div>
       </a>
       <a href="{{ url_for('scheduling.schedule') }}" class="rounded-lg border border-slate-200 bg-white p-4 hover:border-indigo-300">
         {% if m.has_schedule %}
@@ -44,8 +36,7 @@
         <a class="text-indigo-600 hover:underline" href="{{ url_for('people.staff_list') }}">Staff &amp; positions</a>
         <a class="text-indigo-600 hover:underline" href="{{ url_for('availability.dashboard') }}">Availability</a>
         <a class="text-indigo-600 hover:underline" href="{{ url_for('inventory.ingredients') }}">Inventory</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.dashboard') }}">Dashboard</a>
-        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import data</a>
+        <a class="text-indigo-600 hover:underline" href="{{ url_for('sales.import_page') }}">Import Clover / Sling data</a>
         <a class="text-indigo-600 hover:underline" href="{{ url_for('settings.settings_home') }}">Settings</a>
       </div>
     </div>

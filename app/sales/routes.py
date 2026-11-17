@@ -9,12 +9,6 @@ from ..auth.decorators import owner_required
 from ..people.service import default_location_id
 
 
-@bp.route("/dashboard")
-@owner_required
-def dashboard():
-    return render_template("sales/dashboard.html", d=service.dashboard(default_location_id()))
-
-
 @bp.route("/sales/import")
 @owner_required
 def import_page():

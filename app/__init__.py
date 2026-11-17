@@ -13,6 +13,7 @@ from flask import Flask, render_template
 from . import db
 from .auth.session import current_user
 from .config import build_config
+from .access import register_access_gate
 from .security import csrf_token, register_csrf
 
 
@@ -26,6 +27,7 @@ def create_app() -> Flask:
     db.init_pool(app.config["DATABASE_URL"])
 
     register_csrf(app)
+    register_access_gate(app)
 
     @app.context_processor
     def inject_globals():

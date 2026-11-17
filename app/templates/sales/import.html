@@ -4,7 +4,7 @@
 <div class="max-w-lg mx-auto space-y-5">
   <div class="flex items-center justify-between">
     <h1 class="text-xl font-semibold">Import data</h1>
-    <a href="{{ url_for('sales.dashboard') }}" class="text-sm text-slate-500 hover:underline">&larr; Dashboard</a>
+    <a href="{{ url_for('main.index') }}" class="text-sm text-slate-500 hover:underline">&larr; Home</a>
   </div>
 
   <form method="post" action="{{ url_for('sales.import_clover') }}" enctype="multipart/form-data"

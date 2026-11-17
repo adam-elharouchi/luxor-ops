@@ -15,6 +15,8 @@ def build_config() -> dict:
         "SECRET_KEY": os.environ.get("SECRET_KEY", "dev-insecure-change-me"),
         "DATABASE_URL": os.environ.get("DATABASE_URL", "").strip(),
         "ENV": env,
+        # Optional: when set, the whole site asks for this code first (see access.py).
+        "DEMO_ACCESS_CODE": os.environ.get("DEMO_ACCESS_CODE", "").strip(),
         "DEBUG": env == "development",
         # Supabase Auth (Phase 1)
         "SUPABASE_URL": os.environ.get("SUPABASE_URL", ""),

@@ -24,6 +24,8 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: DEMO_ACCESS_CODE
+        generateValue: true
       - key: FLASK_ENV
         value: development
       - key: PYTHON_VERSION
