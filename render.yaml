@@ -1,26 +1,32 @@
 # Render Blueprint. In Render: New > Blueprint, point it at this repo.
-# Set DATABASE_URL in the dashboard (the Supabase transaction-pooler URI).
-# SECRET_KEY is generated for you.
+# Render asks for the two secrets (DATABASE_URL, GEMINI_API_KEY) when the
+# Blueprint is created; SECRET_KEY is generated.
 #
-# NOTE: database migrations are applied out-of-band -- the schema was migrated
-# and seeded from the local machine against the Supabase pooler -- so there is
-# no preDeployCommand here (the free plan does not run one anyway).
+# region: virginia puts the app next to the Supabase database (AWS us-east-1).
+# From Oregon, new database connections failed intermittently.
 #
 # FLASK_ENV=development keeps the pick-a-user demo login enabled on the live
 # site. To require real magic-link login instead, set FLASK_ENV=production and
-# add SUPABASE_URL + SUPABASE_ANON_KEY as env vars.
+# add SUPABASE_URL + SUPABASE_ANON_KEY. Set DEMO_ACCESS_CODE to put an access
+# code in front of the whole site.
 services:
   - type: web
     name: luxor-ops
     runtime: python
-    plan: free
+    region: virginia
+    plan: starter            # paid: does not sleep when idle
     buildCommand: pip install -r requirements.txt
+    # Applies any new SQL migrations before each deploy (idempotent).
+    preDeployCommand: python migrations/apply.py
     # --timeout 180: "Generate schedule" runs the solver (8s, plus up to 60s more
     # on a slow CPU) and then an AI call (up to 60s) in one request; gunicorn's
     # 30s default kills it.
     startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --timeout 180
+    healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
         sync: false
       - key: SECRET_KEY
         generateValue: true
