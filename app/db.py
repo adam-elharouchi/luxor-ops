@@ -7,12 +7,25 @@ back as dicts so templates can use attribute access.
 from __future__ import annotations
 
 import contextlib
+import logging
+import sys
 from typing import Any, Iterator, Optional
 
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 _pool: Optional[ConnectionPool] = None
+
+log = logging.getLogger("luxor.db")
+
+# Send connection problems (ours and the pool's own "error connecting" warnings)
+# to stderr, which the host's log viewer shows. Without this they are silent.
+if not logging.getLogger("luxor").handlers:
+    _handler = logging.StreamHandler(sys.stderr)
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    for _name in ("luxor", "psycopg.pool"):
+        logging.getLogger(_name).addHandler(_handler)
+        logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 def init_pool(database_url: str) -> None:
@@ -94,5 +107,6 @@ def ping() -> bool:
                 cur.execute("SELECT 1")
                 cur.fetchone()
         return True
-    except Exception:
+    except Exception as e:  # noqa: BLE001 — report, don't raise
+        log.warning("database ping failed: %s: %s", type(e).__name__, e)
         return False
