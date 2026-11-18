@@ -8,13 +8,20 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import sys
 from typing import Any, Iterator, Optional
 
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
+# Pool settings. Module-level so tests can shorten the timers.
+POOL_MAX_IDLE = 120        # close connections idle 2 min
+POOL_MAX_LIFETIME = 900    # recycle every 15 min
+
+_url: str = ""
 _pool: Optional[ConnectionPool] = None
+_pool_pid: Optional[int] = None
 
 log = logging.getLogger("luxor.db")
 
@@ -29,44 +36,60 @@ if not logging.getLogger("luxor").handlers:
 
 
 def init_pool(database_url: str) -> None:
-    """Create the connection pool. Safe to call with an empty URL (no-op)."""
-    global _pool
-    if not database_url:
-        _pool = None
-        return
-    if _pool is None:
-        _pool = ConnectionPool(
-            conninfo=database_url,
-            min_size=1,
-            max_size=5,
-            open=False,
-            # A pooled connection can die silently (the Supabase pooler drops idle
-            # clients; networks drop quiet sockets). Without these settings a dead
-            # connection is handed out, the query waits forever, and once every
-            # connection is stuck each request waits for the pool and fails.
-            check=ConnectionPool.check_connection,   # test before handing out
-            max_idle=120,                            # close connections idle 2 min
-            max_lifetime=900,                        # recycle every 15 min
-            timeout=10,                              # fail fast if none free
-            kwargs={
-                "row_factory": dict_row,
-                # Disables server-side prepared statements so the app works
-                # through a transaction-mode pooler (e.g. the Supabase pooler).
-                "prepare_threshold": None,
-                "connect_timeout": 10,
-                # Detect dead sockets within about a minute instead of never.
-                "keepalives": 1,
-                "keepalives_idle": 30,
-                "keepalives_interval": 10,
-                "keepalives_count": 3,
-            },
-        )
-        _pool.open()
+    """Remember the database URL. The pool itself is created on first use, in
+    the process that uses it.
+
+    Why lazily: a ConnectionPool makes replacement connections from background
+    threads, and threads do not survive fork(). The host starts gunicorn with
+    --preload, which runs create_app() in the master and then forks the worker.
+    A pool opened in the master therefore has no threads in the worker: the
+    connections it made at startup keep working until the first one is retired
+    (idle or old), and then nothing makes new ones, so every request waits for
+    the pool and fails, with no error logged."""
+    global _url
+    _url = (database_url or "").strip()
+
+
+def _new_pool() -> ConnectionPool:
+    pool = ConnectionPool(
+        conninfo=_url,
+        min_size=1,
+        max_size=5,
+        open=False,
+        # A pooled connection can die silently (the Supabase pooler drops idle
+        # clients; networks drop quiet sockets), so test each one before handing
+        # it out and retire idle and old ones.
+        check=ConnectionPool.check_connection,
+        max_idle=POOL_MAX_IDLE,
+        max_lifetime=POOL_MAX_LIFETIME,
+        timeout=10,                              # fail fast if none free
+        kwargs={
+            "row_factory": dict_row,
+            # Disables server-side prepared statements so the app works through
+            # a transaction-mode pooler (e.g. the Supabase pooler).
+            "prepare_threshold": None,
+            "connect_timeout": 10,
+            # Detect dead sockets within about a minute instead of never.
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
+    )
+    pool.open()
+    return pool
 
 
 def get_pool() -> ConnectionPool:
-    if _pool is None:
+    """This process's pool, created on first use (and again after a fork)."""
+    global _pool, _pool_pid
+    if not _url:
         raise RuntimeError("Database pool is not initialised. Set DATABASE_URL.")
+    pid = os.getpid()
+    if _pool is None or _pool_pid != pid:
+        # After a fork the inherited pool is unusable (no worker threads) and
+        # its sockets belong to the parent: drop it without closing them.
+        _pool, _pool_pid = _new_pool(), pid
     return _pool
 
 
@@ -99,7 +122,7 @@ def execute(sql: str, params: Optional[tuple] = None) -> list[dict[str, Any]]:
 
 def ping() -> bool:
     """Return True if the database answers a trivial query."""
-    if _pool is None:
+    if not _url:
         return False
     try:
         with get_conn() as conn:
