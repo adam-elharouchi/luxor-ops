@@ -27,9 +27,26 @@ def init_pool(database_url: str) -> None:
             min_size=1,
             max_size=5,
             open=False,
-            # prepare_threshold=None disables server-side prepared statements so the
-            # app works through a transaction-mode pooler (e.g. the Supabase pooler).
-            kwargs={"row_factory": dict_row, "prepare_threshold": None},
+            # A pooled connection can die silently (the Supabase pooler drops idle
+            # clients; networks drop quiet sockets). Without these settings a dead
+            # connection is handed out, the query waits forever, and once every
+            # connection is stuck each request waits for the pool and fails.
+            check=ConnectionPool.check_connection,   # test before handing out
+            max_idle=120,                            # close connections idle 2 min
+            max_lifetime=900,                        # recycle every 15 min
+            timeout=10,                              # fail fast if none free
+            kwargs={
+                "row_factory": dict_row,
+                # Disables server-side prepared statements so the app works
+                # through a transaction-mode pooler (e.g. the Supabase pooler).
+                "prepare_threshold": None,
+                "connect_timeout": 10,
+                # Detect dead sockets within about a minute instead of never.
+                "keepalives": 1,
+                "keepalives_idle": 30,
+                "keepalives_interval": 10,
+                "keepalives_count": 3,
+            },
         )
         _pool.open()
 
