@@ -5,7 +5,7 @@ with less effort and waste: scheduling and inventory) and **growth** (bring in
 more sales: promotion ideas). Both run off the same data.
 
 ## Before you start
-- Open https://luxor-ops-h5nw.onrender.com.
+- Open https://luxor-ops-sopv.onrender.com.
 - "Generate" takes several seconds on the hosted site. Say so before you click.
 - Running locally instead: `source .venv/bin/activate && python wsgi.py`.
 

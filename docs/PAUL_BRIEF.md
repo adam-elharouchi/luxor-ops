@@ -12,7 +12,7 @@ Thank you again for the conversation last week. I kept working on the Luxor Cafe
 
 Talking it through with a few people in consulting, I came to see that "AI transformation" at a business like this splits into two different jobs. One is fixing how the business runs. The other is helping it grow. So I built one working example of each, on the same data, and put them in one app.
 
-- Link: https://luxor-ops-h5nw.onrender.com
+- Link: https://luxor-ops-sopv.onrender.com
 - Sign in as "Abdel Hassan — owner".
 
 A one-page summary is below. I would value your view on whether this is the right way to break the problem down.
