@@ -24,6 +24,8 @@ def build_config() -> dict:
         "SUPABASE_SERVICE_ROLE_KEY": os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""),
         # AI layer (Phase 4, optional). Set ONE key; Anthropic wins if both are
         # present. GOOGLE_API_KEY is accepted as an alias for GEMINI_API_KEY.
-        "ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY", ""),
-        "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", os.environ.get("GOOGLE_API_KEY", "")),
+        # Stripped: a key pasted into a dashboard easily picks up a space or
+        # newline, which HTTP rejects in a header and every AI call then fails.
+        "ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY", "").strip(),
+        "GEMINI_API_KEY": os.environ.get("GEMINI_API_KEY", os.environ.get("GOOGLE_API_KEY", "")).strip(),
     }

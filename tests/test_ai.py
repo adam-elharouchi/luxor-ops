@@ -161,3 +161,20 @@ def test_gemini_remembers_a_model_that_rejects_thinking_config(monkeypatch):
         assert ai_client._complete("s", "u", 100) == "two"
     assert calls == [("gemini-flash-lite-latest", True), ("gemini-flash-lite-latest", False),
                      ("gemini-flash-lite-latest", False)]
+
+
+def test_api_keys_are_stripped_of_stray_whitespace(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", " AQ.example-key-123\n")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "  ")
+    from app.config import build_config
+    cfg = build_config()
+    assert cfg["GEMINI_API_KEY"] == "AQ.example-key-123"
+    assert cfg["ANTHROPIC_API_KEY"] == ""
+
+
+def test_logged_errors_never_contain_the_key():
+    app = _app(ANTHROPIC_API_KEY="", GEMINI_API_KEY="AQ.secret-key-abcdef")
+    with app.app_context():
+        msg = "Invalid header value: ' AQ.secret-key-abcdef'"
+        assert "secret" not in ai_client._redact(msg)
+        assert ai_client._redact(None) is None

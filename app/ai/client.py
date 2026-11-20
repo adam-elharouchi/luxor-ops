@@ -143,7 +143,20 @@ def complete(system: str, user: str, feature: str, max_tokens: int = 2048,
         return None
 
 
+def _redact(text):
+    """Remove configured API keys from text before it is stored. Some HTTP
+    errors quote the offending header, key included."""
+    if not text:
+        return text
+    for name in ("ANTHROPIC_API_KEY", "GEMINI_API_KEY"):
+        key = (current_app.config.get(name) or "").strip()
+        if len(key) >= 8:
+            text = text.replace(key, "[redacted]")
+    return text
+
+
 def _log(feature, prompt, response, ok, error, employee_id, schedule_id) -> None:
+    error = _redact(error)
     try:
         db.execute(
             """
