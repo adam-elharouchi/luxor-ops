@@ -30,17 +30,26 @@ def send(to: str, subject: str, text: str) -> bool:
     msg["Subject"] = subject
     msg.set_content(text)
     port = int(cfg.get("SMTP_PORT") or 587)
+    stage = "connect"
     try:
         if port == 465:
-            server = smtplib.SMTP_SSL(cfg["SMTP_HOST"], port, timeout=15)
+            server = smtplib.SMTP_SSL(cfg["SMTP_HOST"], port, timeout=20)
         else:
-            server = smtplib.SMTP(cfg["SMTP_HOST"], port, timeout=15)
+            server = smtplib.SMTP(cfg["SMTP_HOST"], port, timeout=20)
+            server.ehlo()
+            stage = "starttls"
             server.starttls()
+            server.ehlo()
         with server:
             if cfg.get("SMTP_USERNAME"):
+                stage = "login"
                 server.login(cfg["SMTP_USERNAME"], cfg.get("SMTP_PASSWORD") or "")
+            stage = "send"
             server.send_message(msg)
         return True
     except Exception as e:  # noqa: BLE001 — email failure must not break the request
-        log.warning("email to %s failed: %s", to.split("@")[-1], type(e).__name__)
+        # The provider's message helps (e.g. "Application-specific password
+        # required"); SMTP errors never echo the password back.
+        log.warning("email to %s failed at %s: %s: %s", to.split("@")[-1], stage,
+                    type(e).__name__, str(e)[:200])
         return False
