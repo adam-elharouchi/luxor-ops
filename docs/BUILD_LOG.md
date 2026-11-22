@@ -286,3 +286,9 @@ The demo site is on hold so Monday's session with Abdel comes first.
 **Holidays and special hours.** Thanksgiving week showed the gap: the scheduler only knew the weekly hours, so it would have staffed Thursday. Settings now has "Holidays & special hours", where the owner closes one date or gives it shorter hours. That date takes over from the weekly hours, the schedule for that week follows it (nobody is needed on a closed day, and shifts fit the shorter hours), and the schedule page shows the week's special hours at the top.
 
 **Installable app.** Luxor Ops can now go on a phone's home screen with the Luxor emblem and open full screen like an app. On iPhone: Safari, Share, Add to Home Screen. On Android: Chrome menu, Install app. With no signal it shows a "No connection" page, not a browser error. Signed-in pages are never stored on the phone.
+
+## Step 5: customer-facing copy rules
+
+In a test the brainstorm chat wrote "average ticket of $8.21" into a post. Sales figures are for the owner, not for customers, so the rule is now enforced in three places. The chat never receives sales figures at all (only idea titles, best sellers and low-stock ingredients), so it has nothing to leak. Asked directly for the average ticket, it now says it doesn't have it and writes the post without numbers. Post drafts get only the item, the time and the owner's offer, and every draft is checked for order counts, averages, ticket sizes, revenue and trend percentages. A draft that breaks the rule is rewritten once and refused if it still does. The owner's own offer ("$1 off lattes") is allowed.
+
+The quietest-day suggestion now compares orders per open hour, not per day. Sunday has shorter hours, so per day it always looked like the quietest day. Per open hour, on the current sample data, the quieter day is Thursday.

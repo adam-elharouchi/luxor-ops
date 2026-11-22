@@ -44,7 +44,7 @@ def test_quietest_day():
     cells = _week(BUSY_MORNING, weekend)
     cells[(6, 8)] -= 1                       # Sunday slightly below Saturday
     day = calc.quietest_day(cells)
-    assert day["day"] == 6 and day["orders"] < day["other_days_avg"]
+    assert day["day"] == 6 and day["per_hour"] < day["other_days_per_hour"]
 
 
 def test_slipping_items_ranks_by_pace_and_skips_tiny_items():
@@ -133,7 +133,8 @@ def test_chat_prompt_carries_context_and_conversation():
     prompt = promo_chat.build_prompt(
         [{"role": "user", "content": "ideas for rain?"}, {"role": "assistant", "content": "soup"},
          {"role": "user", "content": "more"}], ctx)
-    assert "Hazelnut Syrup" in prompt and "Latte" in prompt and "8.21" in prompt
+    assert "Hazelnut Syrup" in prompt and "Latte" in prompt
+    assert "8.21" not in prompt                      # no sales figures reach the chat
     assert "Owner: ideas for rain?" in prompt and "You: soup" in prompt
     assert prompt.rstrip().endswith("Reply to the owner's last message.")
 
@@ -143,3 +144,60 @@ def test_reply_needs_a_user_message_last(monkeypatch):
     with _ai_app().app_context():
         assert promo_chat.reply([], {}) is None
         assert promo_chat.reply([{"role": "assistant", "content": "hi"}], {}) is None
+
+
+# ---- copy rules ----------------------------------------------------------------
+
+from app.ai import copy_rules  # noqa: E402
+
+
+def test_sunday_with_short_hours_is_not_called_quiet_when_its_hourly_pace_is_normal():
+    cells = {}
+    for d in range(6):
+        cells.update({(d, h): 10 for h in range(7, 19)})      # 12 open hours, 10/hour
+    cells.update({(6, h): 10 for h in range(9, 15)})           # Sunday 6 hours, same pace
+    cells[(2, 15)] = 4                                         # Wednesday a little slower
+    day = calc.quietest_day(cells, open_hours={**{d: 12 for d in range(6)}, 6: 6})
+    assert day["day"] == 2                                     # not Sunday
+
+
+def test_quiet_day_evidence_is_per_open_hour():
+    weekend = {h: n * 0.5 for h, n in BUSY_MORNING.items()}
+    out = calc.suggest(_week(BUSY_MORNING, weekend), ITEMS, STOCK, avg_ticket=8.0,
+                       recent_days=14, total_days=56)
+    quiet = next(s for s in out["suggestions"] if s["id"] == "quiet-day")
+    assert "per open hour" in quiet["evidence"][0]
+
+
+def test_copy_rules_flag_sales_figures_but_allow_the_offer():
+    assert copy_rules.leaks("Our average ticket is $8.21!")
+    assert copy_rules.leaks("We get 5 orders an hour after 2pm")
+    assert copy_rules.leaks("Sundays are 12% below the rest of the week")
+    assert copy_rules.leaks("Our quietest afternoon deserves a treat")
+    assert not copy_rules.leaks("Afternoon lattes, $1 off from 2-5pm. #LuxorCafe")
+    assert not copy_rules.leaks("Pistachio latte, this week only")
+
+
+def test_draft_post_retries_then_refuses_copy_with_sales_figures(monkeypatch):
+    replies = iter(['{"caption": "Our average ticket is $8.21, treat yourself", "sign": "x"}',
+                    '{"caption": "Pistachio lattes all week. #LuxorCafe", "sign": "Pistachio latte"}'])
+    monkeypatch.setattr(ai_client, "_complete", lambda s, u, m: next(replies))
+    monkeypatch.setattr(ai_client, "_log", lambda *a, **k: None)
+    with _ai_app().app_context():
+        post = ai_promo.draft_post(SUGGESTION)
+    assert post["caption"] == "Pistachio lattes all week. #LuxorCafe"
+
+    monkeypatch.setattr(ai_client, "_complete",
+                        lambda s, u, m: '{"caption": "We sold 200 lattes last week!", "sign": ""}')
+    with _ai_app().app_context():
+        assert ai_promo.draft_post(SUGGESTION) is None
+
+
+def test_post_payload_carries_no_evidence():
+    payload = ai_promo.build_payload({**SUGGESTION, "evidence": ["5.0 orders an hour"]}, "")
+    assert "evidence" not in payload and "orders" not in str(payload)
+
+
+def test_post_payload_never_calls_the_day_quiet():
+    s = {"id": "quiet-day", "title": "Sunday offer to lift the quietest day", "when": "Every Sunday", "item": "Latte"}
+    assert not copy_rules.leaks(str(ai_promo.build_payload(s, "")))

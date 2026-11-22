@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from typing import Optional
 
-from . import client
+from . import client, copy_rules
 
 MAX_TURNS = 12            # messages of history sent to the model
 MAX_CHARS = 1500          # per message
@@ -18,8 +18,10 @@ SYSTEM = (
     "offers, events, seasonal specials, loyalty ideas, partnerships, social posts and in-store "
     "signs. You may suggest ideas that have nothing to do with the sales data.\n"
     "Rules:\n"
-    "- Use only the numbers in the cafe data you are given. Never invent sales figures, results "
-    "or percentages; if a number would help and you do not have it, say what to measure instead.\n"
+    "- You are not given the cafe's sales figures, and you must not quote or invent any: no order "
+    "counts, averages, ticket sizes, revenue or percentages. If a number would help, say what the "
+    "owner could measure instead.\n"
+    "- " + copy_rules.RULE + "\n"
     "- Do not suggest promoting an item that uses an ingredient listed as low on stock, unless you "
     "say it needs restocking first.\n"
     "- Do not claim facts about specific local businesses, events or dates you are not sure of.\n"
@@ -42,16 +44,16 @@ def clean_history(messages) -> list:
 
 
 def build_context(data: dict, low_stock: list, top_items: list) -> dict:
-    """What the model knows about the cafe: the data-driven ideas already on the
-    page, best sellers, and ingredients that are short."""
+    """What the model knows about the cafe: the ideas already on the page, best
+    sellers and ingredients that are short. No sales figures: what the model
+    never sees, it cannot put in a post."""
     return {
         "ideas_already_on_the_page": [
-            {"idea": s["title"], "when": s["when"], "why": s["evidence"]}
+            {"idea": s["title"], "when": s["when"], "item": s.get("item")}
             for s in data.get("suggestions", [])
         ],
-        "best_sellers_by_units": top_items,
+        "best_sellers": top_items,
         "ingredients_low_on_stock": low_stock,
-        "average_ticket_usd": data.get("avg_ticket"),
     }
 
 

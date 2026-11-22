@@ -4,7 +4,9 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .. import db
+from ..availability.intervals import time_to_min
 from ..inventory import service as inventory
+from ..settings import service as settings
 from . import calc
 
 RECENT_DAYS = 14
@@ -48,7 +50,9 @@ def suggestions(location_id) -> dict:
     ]
     status = {i["name"]: i["status"] for i in inventory.list_ingredients(location_id)}
 
-    out = calc.suggest(avg_orders, items, status, avg_ticket, RECENT_DAYS, total_days)
+    open_hours = {h["day_of_week"]: (time_to_min(h["close_time"]) - time_to_min(h["open_time"])) / 60
+                  for h in settings.get_operating_hours(location_id) if h["open_time"] and h["close_time"]}
+    out = calc.suggest(avg_orders, items, status, avg_ticket, RECENT_DAYS, total_days, open_hours)
     out.update(
         empty=False, total_days=total_days, orders=len(orders), data_through=last,
         avg_ticket=round(avg_ticket, 2),

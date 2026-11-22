@@ -50,16 +50,24 @@ def quietest_block(avg_orders: dict, days, length: int = BLOCK_HOURS) -> Optiona
     return best
 
 
-def quietest_day(avg_orders: dict) -> Optional[dict]:
-    totals = {}
+def quietest_day(avg_orders: dict, open_hours: Optional[dict] = None) -> Optional[dict]:
+    """The day with the fewest orders per open hour. Comparing per hour, not per
+    day, keeps a day with shorter hours (Sunday) from looking quieter than it is.
+    `open_hours`: {day: hours open}; without it, hours with any orders count."""
+    totals, hours = {}, {}
     for (d, _h), n in avg_orders.items():
         totals[d] = totals.get(d, 0) + n
-    totals = {d: n for d, n in totals.items() if n > 0}
-    if len(totals) < 2:
+        if n > 0:
+            hours[d] = hours.get(d, 0) + 1
+    if open_hours:
+        hours.update({d: h for d, h in open_hours.items() if h})
+    rate = {d: totals[d] / hours[d] for d in totals if totals[d] > 0 and hours.get(d)}
+    if len(rate) < 2:
         return None
-    day = min(totals, key=totals.get)
-    others = [n for d, n in totals.items() if d != day]
-    return {"day": day, "orders": totals[day], "other_days_avg": sum(others) / len(others)}
+    day = min(rate, key=rate.get)
+    others = [r for d, r in rate.items() if d != day]
+    return {"day": day, "per_hour": rate[day], "other_days_per_hour": sum(others) / len(others),
+            "orders": totals[day]}
 
 
 def in_stock(item: dict, ingredient_status: dict) -> bool:
@@ -93,7 +101,7 @@ def _worth(extra_orders_per_week: float, avg_ticket: float) -> str:
 
 
 def suggest(avg_orders: dict, items: list, ingredient_status: dict, avg_ticket: float,
-            recent_days: int, total_days: int) -> dict:
+            recent_days: int, total_days: int, open_hours: Optional[dict] = None) -> dict:
     """Build the suggestions. `items`: [{name, qty, qty_recent, ingredients}] where
     `ingredients` are the names its recipe uses. Returns {"suggestions": [...],
     "held_back": [...]}; held_back explains items left out because of stock."""
@@ -118,18 +126,19 @@ def suggest(avg_orders: dict, items: list, ingredient_status: dict, avg_ticket: 
             "worth": _worth(weekly * ASSUMED_LIFT, avg_ticket),
         })
 
-    day = quietest_day(avg_orders)
-    if day and hero and day["orders"] < 0.92 * day["other_days_avg"]:
+    day = quietest_day(avg_orders, open_hours)
+    if day and hero and day["per_hour"] < 0.92 * day["other_days_per_hour"]:
         name = DAY_NAMES[day["day"]]
-        gap = 100 * (1 - day["orders"] / day["other_days_avg"])
+        gap = 100 * (1 - day["per_hour"] / day["other_days_per_hour"])
         suggestions.append({
             "id": "quiet-day",
             "title": f"{name} offer to lift the quietest day",
             "when": f"Every {name}",
             "item": hero["name"],
             "evidence": [
-                f"{name} averages {day['orders']:.0f} orders a day, {gap:.0f}% below the "
-                f"{day['other_days_avg']:.0f} a day on the rest of the week.",
+                f"{name} averages {day['per_hour']:.1f} orders per open hour, {gap:.0f}% below the "
+                f"{day['other_days_per_hour']:.1f} per open hour on the rest of the week.",
+                "Compared per open hour, so shorter opening hours don't count against it.",
             ],
             "worth": _worth(day["orders"] * ASSUMED_LIFT, avg_ticket),
         })
