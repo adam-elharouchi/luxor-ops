@@ -278,3 +278,11 @@ remaining step for a live demo is the deploy (Supabase + Render — owner accoun
 ## Step 1d: the owner can delete, not just switch off
 
 Abdel asked to clean up the roster and the menu himself. The owner can now delete a staff member outright (with their shifts, availability and timesheets), delete an ingredient (it also leaves every recipe), and add, edit or delete menu items, with price, Clover item ID and an "on the menu" switch. Every delete asks first and says what goes with it. Deactivating stays the gentler choice: it keeps history and stops that email signing up again, while a deleted person could sign up as new. The admin account, your own account and the last owner can't be deleted.
+
+## Step 2 (holiday hours) and step 3 (installable app)
+
+The demo site is on hold so Monday's session with Abdel comes first.
+
+**Holidays and special hours.** Thanksgiving week showed the gap: the scheduler only knew the weekly hours, so it would have staffed Thursday. Settings now has "Holidays & special hours", where the owner closes one date or gives it shorter hours. That date takes over from the weekly hours, the schedule for that week follows it (nobody is needed on a closed day, and shifts fit the shorter hours), and the schedule page shows the week's special hours at the top.
+
+**Installable app.** Luxor Ops can now go on a phone's home screen with the Luxor emblem and open full screen like an app. On iPhone: Safari, Share, Add to Home Screen. On Android: Chrome menu, Install app. With no signal it shows a "No connection" page, not a browser error. Signed-in pages are never stored on the phone.

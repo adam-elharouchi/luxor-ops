@@ -17,7 +17,24 @@ def settings_home():
         rules=service.get_shift_rules(loc),
         app_settings=service.get_app_settings(loc),
         days=service.DAYS,
+        special_days=service.list_special_days(loc),
     )
+
+
+@bp.route("/settings/special-days", methods=["POST"])
+@owner_required
+def special_day_save():
+    error = service.save_special_day(default_location_id(), request.form)
+    flash(error or "Saved. The schedule for that week will use these hours.", "error" if error else "info")
+    return redirect(url_for("settings.settings_home") + "#special-days")
+
+
+@bp.route("/settings/special-days/<special_day_id>/delete", methods=["POST"])
+@owner_required
+def special_day_delete(special_day_id):
+    service.delete_special_day(special_day_id)
+    flash("Removed. That date is back to the usual hours.", "info")
+    return redirect(url_for("settings.settings_home") + "#special-days")
 
 
 @bp.route("/settings/hours", methods=["POST"])

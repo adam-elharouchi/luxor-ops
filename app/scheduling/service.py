@@ -89,20 +89,27 @@ def build_engine_input(location_id, week_start: date, locked=None) -> E.EngineIn
             hist_weekends=int(h.get("weekends", 0) or 0),
         ))
 
-    coverage = [
-        E.CoverageReq(c["day_of_week"], time_to_min(c["start_time"]), time_to_min(c["end_time"]),
-                      str(c["position_id"]) if c["position_id"] else None, c["min_staff"], c["ideal_staff"])
-        for c in db.query(
-            "select day_of_week, start_time, end_time, position_id, min_staff, ideal_staff "
-            "from coverage_requirements where location_id=%s::uuid", (location_id,))
-    ]
-
+    # Holidays and one-off hours take over from the weekly hours. Coverage is
+    # trimmed to the hours actually open, so a closed day needs nobody.
+    hours = settings_service.week_hours(location_id, week_start)
     operating = [
-        E.OperatingDay(o["day_of_week"], time_to_min(o["open_time"]), time_to_min(o["close_time"]))
-        for o in db.query(
-            "select day_of_week, open_time, close_time from operating_hours "
-            "where location_id=%s::uuid and open_time is not null and close_time is not null", (location_id,))
+        E.OperatingDay(dow, time_to_min(h["open_time"]), time_to_min(h["close_time"]))
+        for dow, h in sorted(hours.items()) if h["open_time"] and h["close_time"]
     ]
+    open_by_day = {o.day_of_week: o for o in operating}
+    coverage = []
+    for c in db.query(
+            "select day_of_week, start_time, end_time, position_id, min_staff, ideal_staff "
+            "from coverage_requirements where location_id=%s::uuid", (location_id,)):
+        o = open_by_day.get(c["day_of_week"])
+        if not o:
+            continue
+        start = max(time_to_min(c["start_time"]), o.open_min)
+        end = min(time_to_min(c["end_time"]), o.close_min)
+        if end > start:
+            coverage.append(E.CoverageReq(c["day_of_week"], start, end,
+                                          str(c["position_id"]) if c["position_id"] else None,
+                                          c["min_staff"], c["ideal_staff"]))
 
     sr = settings_service.get_shift_rules(location_id)
     rules = E.ShiftRules(
@@ -288,9 +295,9 @@ def staff_published_shifts(employee_id, week_start):
 
 def coverage_view(location_id, schedule_id):
     """Per-day hourly strip: required (min/ideal) vs scheduled, with a colour."""
-    op = {o["day_of_week"]: o for o in db.query(
-        "select day_of_week, open_time, close_time from operating_hours "
-        "where location_id=%s::uuid and open_time is not null", (location_id,))}
+    sched = get_schedule_by_id(schedule_id)
+    op = {dow: h for dow, h in settings_service.week_hours(location_id, sched["week_start"]).items()
+          if h["open_time"] and h["close_time"]}
     reqs = db.query("select day_of_week, start_time, end_time, min_staff, ideal_staff "
                     "from coverage_requirements where location_id=%s::uuid", (location_id,))
     shifts = list_shifts(schedule_id)
@@ -341,16 +348,15 @@ def fairness_rows(schedule):
 
 # ---- edits (each makes the shift locked/manual) ----------------------------
 
-def _op_bounds(location_id, dow):
-    rows = db.query("select open_time, close_time from operating_hours "
-                    "where location_id=%s::uuid and day_of_week=%s", (location_id, dow))
-    if not rows or rows[0]["open_time"] is None:
+def _op_bounds(location_id, dow, week_start):
+    h = settings_service.week_hours(location_id, week_start).get(dow)
+    if not h or h["open_time"] is None:
         return None, None
-    return time_to_min(rows[0]["open_time"]), time_to_min(rows[0]["close_time"])
+    return time_to_min(h["open_time"]), time_to_min(h["close_time"])
 
 
 def add_shift(schedule_id, location_id, week_start, employee_id, position_id, dow, start_min, end_min):
-    open_min, close_min = _op_bounds(location_id, dow)
+    open_min, close_min = _op_bounds(location_id, dow, week_start)
     day_date = week_start + timedelta(days=dow)
     start_dt = datetime.combine(day_date, min_to_time(start_min))
     end_dt = datetime.combine(day_date, min_to_time(end_min))

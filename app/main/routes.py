@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from flask import jsonify, render_template
+from flask import current_app, jsonify, render_template, send_from_directory
 
 from . import bp
 from .. import db
@@ -14,6 +14,39 @@ from ..people import service as people
 def healthz():
     """Liveness/readiness probe (public)."""
     return jsonify({"status": "ok", "db": db.ping()})
+
+
+@bp.route("/manifest.webmanifest")
+def manifest():
+    """Lets phones install Luxor Ops to the home screen (public)."""
+    data = {
+        "name": "Luxor Ops", "short_name": "Luxor Ops",
+        "description": "Schedules, availability and inventory for Luxor Cafe.",
+        "start_url": "/", "scope": "/", "display": "standalone",
+        "background_color": "#0D0D0D", "theme_color": "#0D0D0D",
+        "icons": [
+            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
+        ],
+    }
+    resp = jsonify(data)
+    resp.mimetype = "application/manifest+json"
+    return resp
+
+
+@bp.route("/sw.js")
+def service_worker():
+    """Served from the site root so it can look after every page (public)."""
+    resp = send_from_directory(current_app.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@bp.route("/offline")
+def offline():
+    return render_template("offline.html")
 
 
 def _one(sql, params=()):

@@ -10,6 +10,7 @@ from ..auth.decorators import login_required, owner_required
 from ..auth.session import current_user
 from ..availability.service import next_monday
 from ..people.service import default_location_id, list_positions
+from ..settings import service as settings_service
 
 DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -48,6 +49,7 @@ def schedule():
         "employees": service.schedulable_employees(loc),
         "positions": list_positions(),
         "ai_configured": ai_client.is_configured(),
+        "week_hours": settings_service.week_hours(loc, week),
     }
     if sched:
         cell = {}

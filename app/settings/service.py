@@ -5,7 +5,7 @@ Save functions accept the posted form (a MultiDict) and parse it here.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from .. import db
@@ -74,6 +74,57 @@ def save_operating_hours(location_id, form) -> None:
             """,
             (location_id, dow, open_t, close_t),
         )
+
+
+# ---- holidays and one-off hours ----------------------------------------------
+
+def list_special_days(location_id, from_day: Optional[date] = None) -> list:
+    return db.query(
+        "select id, day, open_time, close_time, note from special_days "
+        "where location_id=%s::uuid and day >= %s order by day",
+        (location_id, from_day or date.today()))
+
+
+def save_special_day(location_id, form) -> Optional[str]:
+    """Add or replace one date's hours. Returns an error message, or None."""
+    day = _date(form.get("day"))
+    if not day:
+        return "Pick a date."
+    closed = form.get("closed") == "on"
+    open_t = None if closed else _time(form.get("open"))
+    close_t = None if closed else _time(form.get("close"))
+    if not closed and (not open_t or not close_t or close_t <= open_t):
+        return "Give an opening and closing time, or tick Closed."
+    db.execute(
+        """
+        insert into special_days (location_id, day, open_time, close_time, note)
+        values (%s::uuid, %s, %s, %s, %s)
+        on conflict (location_id, day) do update set
+            open_time=excluded.open_time, close_time=excluded.close_time, note=excluded.note
+        """,
+        (location_id, day, open_t, close_t, (form.get("note") or "").strip()[:80] or None))
+    return None
+
+
+def delete_special_day(special_day_id) -> None:
+    db.execute("delete from special_days where id=%s::uuid", (special_day_id,))
+
+
+def week_hours(location_id, week_start: date) -> dict:
+    """The hours that apply to each day (0=Mon) of one week: the weekly hours,
+    with any holiday or one-off hours for that date taking over.
+    Each day maps to {"open_time", "close_time", "note", "special"}; a closed
+    day has open_time None."""
+    out = {h["day_of_week"]: {"open_time": h["open_time"], "close_time": h["close_time"],
+                              "note": None, "special": False}
+           for h in get_operating_hours(location_id)}
+    for s in db.query(
+            "select day, open_time, close_time, note from special_days "
+            "where location_id=%s::uuid and day >= %s and day < %s",
+            (location_id, week_start, week_start + timedelta(days=7))):
+        out[(s["day"] - week_start).days] = {"open_time": s["open_time"], "close_time": s["close_time"],
+                                            "note": s["note"], "special": True}
+    return out
 
 
 # ---- shift rules -----------------------------------------------------------

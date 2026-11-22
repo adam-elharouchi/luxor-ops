@@ -13,7 +13,8 @@ import hmac
 from flask import current_app, redirect, render_template, request, session, url_for
 
 SESSION_KEY = "access_code_digest"
-OPEN_ENDPOINTS = {"access_code", "main.healthz", "static"}
+OPEN_ENDPOINTS = {"access_code", "main.healthz", "static", "main.manifest",
+                  "main.service_worker", "main.offline"}
 
 
 def _digest(code: str) -> str:

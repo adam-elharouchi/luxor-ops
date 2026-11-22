@@ -13,6 +13,18 @@
     </div>
   </div>
 
+  {% set specials = [] %}
+  {% for d in week_dates %}{% set wh = week_hours.get(loop.index0) %}{% if wh and wh.special %}{% set _ = specials.append((d, wh)) %}{% endif %}{% endfor %}
+  {% if specials %}
+  <div class="rounded-lg border border-gold/40 bg-indigo-50 px-4 py-2.5 text-sm text-slate-700">
+    <span class="font-medium">Special hours this week:</span>
+    {% for d, wh in specials %}
+      {{ d.strftime('%a %b') }} {{ d.day }} {{ 'closed' if not wh.open_time else wh.open_time.strftime('%-I:%M %p') ~ ' to ' ~ wh.close_time.strftime('%-I:%M %p') }}{% if wh.note %} ({{ wh.note }}){% endif %}{{ ',' if not loop.last }}
+    {% endfor %}
+    <a href="{{ url_for('settings.settings_home') }}#special-days" class="ml-1 text-indigo-700 hover:underline">Change</a>
+  </div>
+  {% endif %}
+
   <!-- Controls -->
   <div class="rounded-lg border border-slate-200 bg-white p-4 flex flex-wrap items-center gap-3">
     {% if schedule %}
@@ -96,7 +108,11 @@
         <tr>
           <th class="py-2.5 px-3 font-medium sticky left-0 bg-white">Staff</th>
           {% for d in week_dates %}
-          <th class="font-medium text-center">{{ day_labels[loop.index0] }} <span class="text-slate-300">{{ d.strftime('%m/%d') }}</span></th>
+          {% set wh = week_hours.get(loop.index0) if week_hours else None %}
+          <th class="font-medium text-center">{{ day_labels[loop.index0] }} <span class="text-slate-300">{{ d.strftime('%m/%d') }}</span>
+            {% if wh and wh.special %}<div class="mt-0.5 normal-case tracking-normal text-[11px] {{ 'text-red-700' if not wh.open_time else 'text-gold-dark' }}">{{ 'Closed' if not wh.open_time else wh.open_time.strftime('%-I:%M') ~ '–' ~ wh.close_time.strftime('%-I:%M') }}{% if wh.note %} · {{ wh.note }}{% endif %}</div>
+            {% elif wh and not wh.open_time %}<div class="mt-0.5 normal-case tracking-normal text-[11px] text-slate-400">Closed</div>{% endif %}
+          </th>
           {% endfor %}
         </tr>
       </thead>
