@@ -91,4 +91,5 @@ def test_sign_up_never_creates_an_admin(app):
     from app.auth import accounts
     with app.app_context():
         emp = accounts.create_staff("temp-admin-new@luxorcafe.test", "New")
+        db.execute("delete from employees where id = %s::uuid", (emp["id"],))
         assert emp["role"] == "staff"
