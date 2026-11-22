@@ -18,6 +18,9 @@ def build_config() -> dict:
         # Optional: when set, the whole site asks for this code first (see access.py).
         "DEMO_ACCESS_CODE": os.environ.get("DEMO_ACCESS_CODE", "").strip(),
         "DEBUG": env == "development",
+        # Sign in with Google (OAuth client from Google Cloud Console).
+        "GOOGLE_CLIENT_ID": os.environ.get("GOOGLE_CLIENT_ID", "").strip(),
+        "GOOGLE_CLIENT_SECRET": os.environ.get("GOOGLE_CLIENT_SECRET", "").strip(),
         # Outgoing email (sign-in links, reminders). Any SMTP provider.
         "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
         "SMTP_PORT": os.environ.get("SMTP_PORT", "587").strip(),

@@ -250,3 +250,16 @@ remaining step for a live demo is the deploy (Supabase + Render — owner accoun
 **Still needed to switch it on in production**
 - An email sender (SMTP) set on Render, then `FLASK_ENV=production` on the real service.
 - Staff emails must be correct; some roster emails were reconstructed from a screenshot (D19).
+
+## 2026-11-21 — Step 1b: open sign-up and Continue with Google
+
+**Decided (with Adam):** Luxor Ops is for the cafe's own team, so anyone can create an account with no owner approval. Google sign-in now; Sign in with Apple later, with the App Store step, because both need the paid Apple Developer account.
+
+**Built**
+- Email sign-up: a new email gets a "create your account" link; using it asks for a name and creates a staff account.
+- Continue with Google (OpenID Connect, plain HTTPS calls): only a verified Google email is accepted; it signs in an existing team member or creates a staff account.
+- New accounts are always staff, never owner. Someone the owner removed cannot sign themselves back up (no link is sent; Google sign-in is refused).
+- Migration 0009: sign-up links carry an email instead of an employee.
+
+**Verification**
+- 90 tests pass, including email sign-up, Google sign-in and sign-up with the HTTP calls mocked, an unverified Google email refused, a forged sign-in state refused, and removed people locked out.

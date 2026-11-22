@@ -1,15 +1,17 @@
 from __future__ import annotations
 
+import hmac
+import secrets
 from typing import Optional
 
-from flask import current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, session, url_for
 
-from . import bp, links, service
+from . import accounts, bp, google, links, service
 from .. import mail
 from .session import current_user, login_user, logout_user
 
-LINK_SENT_MESSAGE = ("If that email belongs to someone on the Luxor team, a sign-in link "
-                     "is on its way. It works once, for {minutes} minutes.")
+REMOVED_MESSAGE = "Your access to Luxor Ops was removed. Ask the owner if that's a mistake."
+BAD_LINK_MESSAGE = "That sign-in link is invalid, expired or already used. Ask for a new one."
 
 
 def dev_auth_enabled() -> bool:
@@ -43,6 +45,7 @@ def _page(**extra):
     ctx = dict(
         sent=False,
         email_ready=email_auth_ready(),
+        google_ready=google.is_configured(),
         dev_ready=dev_ready,
         candidates=service.login_candidates() if dev_ready else [],
         next_target=request.values.get("next", ""),
@@ -52,25 +55,35 @@ def _page(**extra):
     return render_template("auth/login.html", **ctx)
 
 
-def _send_link(email: str) -> None:
-    """Email a sign-in link if the address belongs to an active employee. Says
-    nothing either way, so the form never reveals who works at the cafe."""
-    emp = service.get_by_email(email)
-    if not emp:
-        return
-    token = links.issue(emp["id"])
-    if not token:
-        return  # rate-limited; the generic message still shows
-    url = url_for("auth.verify", t=token, _external=True)
-    first = (emp["name"] or "").split()[0] or "there"
-    body = (f"Hi {first},\n\nTap this link to sign in to Luxor Ops:\n{url}\n\n"
-            f"It works once and expires in {links.TOKEN_TTL_MINUTES} minutes. "
-            "If you didn't ask for it, you can ignore this email.\n\n- Luxor Cafe")
+def _deliver(to: str, subject: str, body: str, url: str) -> None:
     if mail.is_configured():
-        mail.send(emp["email"], "Your Luxor Ops sign-in link", body)
+        mail.send(to, subject, body)
     else:
-        current_app.logger.warning("No email sender configured; sign-in link for %s: %s",
-                                   emp["email"], url)
+        current_app.logger.warning("No email sender configured; link for %s: %s", to, url)
+
+
+def _send_link(email: str) -> None:
+    """Email a sign-in link (team member) or a sign-up link (new email). Removed
+    people get nothing. The page says the same thing in every case."""
+    existing = accounts.find_any(email)
+    if existing and not existing["active"]:
+        return
+    token = links.issue(existing["id"]) if existing else links.issue_signup(email)
+    if not token:
+        return  # rate-limited
+    url = url_for("auth.verify", t=token, _external=True)
+    ttl = links.TOKEN_TTL_MINUTES
+    if existing:
+        first = (existing["name"] or "").split()[0] or "there"
+        body = (f"Hi {first},\n\nTap this link to sign in to Luxor Ops:\n{url}\n\n"
+                f"It works once and expires in {ttl} minutes. If you didn't ask for it, "
+                "you can ignore this email.\n\n- Luxor Cafe")
+        _deliver(existing["email"], "Your Luxor Ops sign-in link", body, url)
+    else:
+        body = (f"Hi,\n\nTap this link to create your Luxor Ops account:\n{url}\n\n"
+                f"It works once and expires in {ttl} minutes. If you didn't ask for it, "
+                "you can ignore this email.\n\n- Luxor Cafe")
+        _deliver(email, "Create your Luxor Ops account", body, url)
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -90,7 +103,8 @@ def login():
                 flash("Email sign-in isn't set up yet. Ask the owner.", "error")
             else:
                 email = request.form["email"].strip().lower()[:254]
-                _send_link(email)
+                if "@" in email:
+                    _send_link(email)
                 return _page(sent=True, email=email)
         else:
             flash("Enter your email to sign in.", "error")
@@ -100,21 +114,63 @@ def login():
 
 @bp.route("/auth/verify", methods=["GET", "POST"])
 def verify():
-    """GET shows a confirm button; only the POST uses the link up. Email apps
+    """GET shows a confirm step; only the POST uses the link up. Email apps
     that open links to scan them would otherwise spend the one-time link."""
     token = request.values.get("t", "")
     if request.method == "GET":
-        emp = links.peek(token)
-        if not emp:
-            flash("That sign-in link is invalid, expired or already used. Ask for a new one.", "error")
+        info = links.peek(token)
+        if not info:
+            flash(BAD_LINK_MESSAGE, "error")
             return redirect(url_for("auth.login"))
-        return render_template("auth/verify.html", token=token, name=emp["name"])
+        if info["employee"]:
+            return render_template("auth/verify.html", token=token, name=info["employee"]["name"])
+        return render_template("auth/signup.html", token=token, email=info["signup_email"])
 
-    emp = links.consume(token)
-    if not emp:
-        flash("That sign-in link is invalid, expired or already used. Ask for a new one.", "error")
+    info = links.consume(token)
+    if not info:
+        flash(BAD_LINK_MESSAGE, "error")
         return redirect(url_for("auth.login"))
+    emp = info["employee"]
+    if emp is None:
+        email = info["signup_email"]
+        existing = accounts.find_any(email)
+        if existing and not existing["active"]:
+            flash(REMOVED_MESSAGE, "error")
+            return redirect(url_for("auth.login"))
+        emp = existing or accounts.create_staff(email, request.form.get("name", ""))
     login_user(emp)
+    return redirect(url_for("main.index"))
+
+
+@bp.route("/auth/google")
+def google_start():
+    if not google.is_configured():
+        abort(404)
+    state = secrets.token_urlsafe(24)
+    session["google_state"] = state
+    return redirect(google.authorize_url(url_for("auth.google_callback", _external=True), state))
+
+
+@bp.route("/auth/google/callback")
+def google_callback():
+    expected = session.pop("google_state", "")
+    got = request.args.get("state", "")
+    if not google.is_configured() or not expected or not hmac.compare_digest(expected, got):
+        flash("Google sign-in didn't complete. Please try again.", "error")
+        return redirect(url_for("auth.login"))
+    if request.args.get("error") or not request.args.get("code"):
+        flash("Google sign-in was cancelled.", "error")
+        return redirect(url_for("auth.login"))
+
+    who = google.identity(request.args["code"], url_for("auth.google_callback", _external=True))
+    if not who:
+        flash("Google didn't confirm a verified email. Try again, or use the email link.", "error")
+        return redirect(url_for("auth.login"))
+    existing = accounts.find_any(who["email"])
+    if existing and not existing["active"]:
+        flash(REMOVED_MESSAGE, "error")
+        return redirect(url_for("auth.login"))
+    login_user(existing or accounts.create_staff(who["email"], who["name"]))
     return redirect(url_for("main.index"))
 
 

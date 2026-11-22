@@ -47,8 +47,8 @@ def _sent_links(monkeypatch):
 def test_link_works_once_and_only_while_valid(app, staff):
     with app.app_context():
         token = links.issue(staff)
-        assert links.peek(token)["id"] is not None          # peeking doesn't use it up
-        assert links.consume(token)["email"] == "temp-link@luxorcafe.test"
+        assert links.peek(token)["employee"]["id"] is not None   # peeking doesn't use it up
+        assert links.consume(token)["employee"]["email"] == "temp-link@luxorcafe.test"
         assert links.consume(token) is None                  # second use fails
         expired = links.issue(staff)
         db.execute("update login_tokens set expires_at = now() - interval '1 minute' "
@@ -70,15 +70,16 @@ def test_requests_are_rate_limited(app, staff):
         assert all(got[:links.MAX_LINKS_PER_HOUR]) and got[-1] is None
 
 
-def test_unknown_email_gets_the_same_answer_and_no_email(client, staff, monkeypatch):
+def test_known_and_new_emails_get_the_same_page(client, staff, monkeypatch):
     sent = _sent_links(monkeypatch)
     token = _csrf(client)
     known = client.post("/login", data={"_csrf": token, "email": "TEMP-LINK@luxorcafe.test"})
-    unknown = client.post("/login", data={"_csrf": token, "email": "stranger@example.com"})
-    assert known.status_code == unknown.status_code == 200
+    new = client.post("/login", data={"_csrf": token, "email": "temp-newcomer@luxorcafe.test"})
+    assert known.status_code == new.status_code == 200
     assert "Check your email" in known.get_data(as_text=True)
-    assert "Check your email" in unknown.get_data(as_text=True)
-    assert [to for to, _ in sent] == ["temp-link@luxorcafe.test"]
+    assert "Check your email" in new.get_data(as_text=True)
+    assert [to for to, _ in sent] == ["temp-link@luxorcafe.test", "temp-newcomer@luxorcafe.test"]
+    assert "sign in" in sent[0][1] and "create your Luxor Ops account" in sent[1][1]
 
 
 def test_full_email_sign_in_flow(client, staff, monkeypatch):
@@ -117,3 +118,87 @@ def test_deactivated_staff_are_signed_out_on_their_next_request(client, staff, a
         db.execute("update employees set active = false where id = %s::uuid", (staff,))
     r = client.get("/my/shifts")
     assert r.status_code == 302 and "/login" in r.headers["Location"]
+
+
+
+@pytest.fixture
+def cleanup_newcomer(app):
+    yield
+    with app.app_context():
+        db.execute("delete from employees where email like 'temp-newcomer%%@luxorcafe.test'")
+        db.execute("delete from login_tokens where email like 'temp-newcomer%%@luxorcafe.test'")
+
+
+def test_email_sign_up_creates_a_staff_account(client, app, monkeypatch, cleanup_newcomer):
+    sent = _sent_links(monkeypatch)
+    client.post("/login", data={"_csrf": _csrf(client), "email": "Temp-Newcomer@luxorcafe.test"})
+    t = sent[0][1].split("t=", 1)[1].split()[0]
+    page = client.get("/auth/verify?t=" + t).get_data(as_text=True)
+    assert "Create your account" in page
+    with client.session_transaction() as s:
+        csrf = s["_csrf_token"]
+    client.post("/auth/verify", data={"_csrf": csrf, "t": t, "name": "  New   Person "})
+    with client.session_transaction() as s:
+        assert s["user"]["role"] == "staff" and s["user"]["name"] == "New Person"
+    with app.app_context():
+        row = db.query("select role, active from employees where email = 'temp-newcomer@luxorcafe.test'")
+        assert row and row[0]["role"] == "staff" and row[0]["active"]
+
+
+def test_removed_people_cannot_sign_themselves_back_up(client, staff, app, monkeypatch):
+    sent = _sent_links(monkeypatch)
+    with app.app_context():
+        db.execute("update employees set active = false where id = %s::uuid", (staff,))
+    client.post("/login", data={"_csrf": _csrf(client), "email": "temp-link@luxorcafe.test"})
+    assert sent == []                                        # no link for a removed person
+
+
+def _fake_google(monkeypatch, email, verified=True, name="Gina Google"):
+    import requests
+
+    class R:
+        def __init__(self, data):
+            self.status_code, self._d = 200, data
+
+        def json(self):
+            return self._d
+
+    monkeypatch.setattr(requests, "post", lambda *a, **k: R({"access_token": "x"}))
+    monkeypatch.setattr(requests, "get", lambda *a, **k: R(
+        {"email": email, "email_verified": verified, "name": name}))
+
+
+def _google_sign_in(client):
+    start = client.get("/auth/google")
+    state = start.headers["Location"].split("state=", 1)[1].split("&")[0]
+    return client.get(f"/auth/google/callback?state={state}&code=abc")
+
+
+def test_google_sign_in_matches_the_staff_list(client, app, staff, monkeypatch):
+    app.config.update(GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret")
+    assert "Continue with Google" in client.get("/login").get_data(as_text=True)
+    _fake_google(monkeypatch, "TEMP-LINK@luxorcafe.test")
+    assert _google_sign_in(client).status_code == 302
+    with client.session_transaction() as s:
+        assert s["user"]["employee_id"] == str(staff)
+
+
+def test_google_sign_up_creates_staff_and_rejects_unverified(client, app, monkeypatch, cleanup_newcomer):
+    app.config.update(GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret")
+    _fake_google(monkeypatch, "temp-newcomer2@luxorcafe.test", verified=False)
+    _google_sign_in(client)
+    with client.session_transaction() as s:
+        assert "user" not in s
+    _fake_google(monkeypatch, "temp-newcomer2@luxorcafe.test", name="Gina Google")
+    _google_sign_in(client)
+    with client.session_transaction() as s:
+        assert s["user"]["role"] == "staff" and s["user"]["name"] == "Gina Google"
+
+
+def test_google_callback_rejects_a_forged_state(client, app):
+    app.config.update(GOOGLE_CLIENT_ID="id", GOOGLE_CLIENT_SECRET="secret")
+    client.get("/auth/google")
+    r = client.get("/auth/google/callback?state=forged&code=abc")
+    with client.session_transaction() as s:
+        assert "user" not in s
+    assert r.status_code == 302
