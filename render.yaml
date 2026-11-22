@@ -40,6 +40,12 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
+      # Continue with Google. The client ID isn't secret; the secret is set in
+      # the dashboard. Redirect URI: https://<app>/auth/google/callback
+      - key: GOOGLE_CLIENT_ID
+        value: 108954424919-fu9o63cq0dkcs84h3qpbco3trceh4ora.apps.googleusercontent.com
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: FLASK_ENV
