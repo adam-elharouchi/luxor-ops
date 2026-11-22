@@ -33,10 +33,12 @@ services:
         value: smtp.gmail.com
       - key: SMTP_PORT
         value: "587"
+      # The sending account is set in the dashboard, so switching accounts is a
+      # settings change, not a code change. MAIL_FROM: "Luxor Ops <account>".
       - key: SMTP_USERNAME
-        value: investments.luxor@gmail.com
+        sync: false
       - key: MAIL_FROM
-        value: "Luxor Ops <investments.luxor@gmail.com>"
+        sync: false
       - key: SMTP_PASSWORD
         sync: false
       - key: SECRET_KEY
