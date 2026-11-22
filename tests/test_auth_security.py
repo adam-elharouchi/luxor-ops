@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from app import create_app
-from app.auth.routes import dev_auth_enabled
+from app.auth.routes import dev_auth_enabled, email_auth_ready
 
 
 def _app(**overrides):
@@ -12,21 +12,31 @@ def _app(**overrides):
 
 
 def test_dev_auth_off_in_production():
-    app = _app(ENV="production", SUPABASE_URL="", SUPABASE_ANON_KEY="")
+    app = _app(ENV="production")
     with app.test_request_context():
         assert dev_auth_enabled() is False
 
 
-def test_dev_auth_off_when_supabase_configured():
-    app = _app(ENV="development", SUPABASE_URL="https://x.supabase.co", SUPABASE_ANON_KEY="k")
-    with app.test_request_context():
-        assert dev_auth_enabled() is False
-
-
-def test_dev_auth_on_in_dev_without_supabase():
-    app = _app(ENV="development", SUPABASE_URL="", SUPABASE_ANON_KEY="")
+def test_dev_auth_on_outside_production():
+    app = _app(ENV="development")
     with app.test_request_context():
         assert dev_auth_enabled() is True
+
+
+def test_production_without_email_sender_has_no_sign_in():
+    app = _app(ENV="production", SMTP_HOST="", MAIL_FROM="")
+    with app.test_request_context():
+        assert email_auth_ready() is False
+    app = _app(ENV="production", SMTP_HOST="smtp.example.com", MAIL_FROM="Luxor <a@b.c>")
+    with app.test_request_context():
+        assert email_auth_ready() is True
+
+
+def test_production_login_page_never_offers_pick_a_name():
+    client = _app(ENV="production", SMTP_HOST="smtp.example.com", MAIL_FROM="Luxor <a@b.c>",
+                  TESTING=True).test_client()
+    page = client.get("/login").get_data(as_text=True)
+    assert "dev_employee_id" not in page and 'name="email"' in page
 
 
 # ---- access code gate (no database required) --------------------------------

@@ -230,3 +230,23 @@ Dated entries: what was built, what broke, how it was fixed.
 
 This completes Phases 0–7: the prototype is feature-complete per the spec. The
 remaining step for a live demo is the deploy (Supabase + Render — owner accounts).
+
+## 2026-11-21 — Step 1: real logins (Monday with Abdel)
+
+**Why now:** Monday is a working session with Abdel on his own data. Real staff names and pay can't sit behind a pick-a-name login on an open link.
+
+**Built**
+- One-time email sign-in links (D23): `login_tokens` table (migration 0008), `app/auth/links.py`, `app/mail.py` (SMTP), new sign-in and confirm screens.
+- Same answer for any email on the login form; rate limit of 5 links per person per hour.
+- Signed-in employee re-checked on every request (deactivated → signed out; role change applies at once).
+- Pay rates hidden from staff, including on their own profile.
+- Production: pick-a-name login off, secure cookies, correct https links behind the host's proxy.
+- Removed the unused Supabase Auth wrapper and its settings.
+
+**Verification**
+- 84 tests pass; new tests cover single use, expiry, deactivation, rate limit, the identical answer for unknown emails, the full sign-in flow, pay privacy and immediate sign-out.
+- Local run: a link printed to the log opened the "Sign in as Adam El Harouchi" step.
+
+**Still needed to switch it on in production**
+- An email sender (SMTP) set on Render, then `FLASK_ENV=production` on the real service.
+- Staff emails must be correct; some roster emails were reconstructed from a screenshot (D19).

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-sm mx-auto mt-10 space-y-5">
+  <div class="text-center">
+    <div class="mx-auto mb-5 w-fit rounded-xl bg-ink px-5 py-3"><img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="163" height="48" class="h-12 w-auto"></div>
+    <h1 class="mt-1.5">Welcome back</h1>
+  </div>
+  <form method="post" action="{{ url_for('auth.verify') }}" class="card p-5 space-y-3">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="t" value="{{ token }}">
+    <button type="submit" class="btn-gold w-full py-2.5">Sign in as {{ name }}</button>
+    <p class="text-xs text-slate-500">Not you? Close this page; the link expires on its own.</p>
+  </form>
+</div>
+{% endblock %}

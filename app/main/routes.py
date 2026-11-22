@@ -42,4 +42,6 @@ def index():
     user = current_user()
     if user["role"] == "owner":
         return render_template("index.html", m=_owner_metrics(people.default_location_id()))
-    return render_template("index.html", profile=people.get_employee(user["employee_id"]))
+    profile = people.get_employee(user["employee_id"]) or {}
+    profile = {k: v for k, v in profile.items() if k != "hourly_rate"}  # pay is owner-only
+    return render_template("index.html", profile=profile or None)

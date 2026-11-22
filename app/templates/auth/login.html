@@ -7,55 +7,48 @@
     <h1 class="mt-1.5">Sign in to Luxor Ops</h1>
   </div>
 
-  {% if dev_ready %}
-  <div class="rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-xs px-3 py-2">
-    <span class="font-semibold">Dev login.</span> Supabase isn't configured, so you can sign in as any
-    staff member without email. This is disabled in production.
-  </div>
-  {% endif %}
-
   {% if sent %}
-  <div class="rounded-lg border border-green-300 bg-green-50 p-4 text-sm text-green-800">
-    A sign-in link was sent to <span class="font-medium">{{ email }}</span>. Open it on this device.
+  <div class="card p-5 space-y-2 text-sm text-slate-700" role="status">
+    <div class="font-medium text-slate-900">Check your email</div>
+    <p>If <span class="font-medium">{{ email }}</span> belongs to someone on the Luxor team, a sign-in link is on its way. It works once, for {{ ttl }} minutes.</p>
+    <p class="text-slate-500">Nothing after a few minutes? Check spam, or <a class="text-indigo-600 hover:underline" href="{{ url_for('auth.login') }}">try again</a>.</p>
   </div>
   {% else %}
 
-    {% if supabase_ready %}
+    {% if email_ready %}
     <form method="post" action="{{ url_for('auth.login') }}" class="card p-5 space-y-3">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ next_target }}">
-      <label class="block text-sm font-medium text-slate-700">Email</label>
-      <input name="email" type="email" required autofocus
-             class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-             placeholder="you@luxorcafe.com">
-      <button type="submit"
-              class="btn-gold w-full">
-        Email me a sign-in link
-      </button>
+      <label for="email" class="block text-sm font-medium text-slate-700">Your work email</label>
+      <input id="email" name="email" type="email" required autofocus autocomplete="email"
+             class="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base"
+             placeholder="you@example.com">
+      <button type="submit" class="btn-gold w-full py-2.5">Email me a sign-in link</button>
+      <p class="text-xs text-slate-500">Use the email the owner has on file for you. No password needed.</p>
     </form>
     {% endif %}
 
     {% if dev_ready %}
+    <div class="rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-xs px-3 py-2">
+      <span class="font-semibold">Demo login.</span> Sign in as anyone without email. This is never available on the real Luxor app.
+    </div>
     <form method="post" action="{{ url_for('auth.login') }}" class="card p-5 space-y-3">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ next_target }}">
-      <label class="block text-sm font-medium text-slate-700">Sign in as</label>
-      <select name="dev_employee_id"
+      <label for="dev_employee_id" class="block text-sm font-medium text-slate-700">Sign in as</label>
+      <select id="dev_employee_id" name="dev_employee_id"
               class="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
         {% for c in candidates %}
         <option value="{{ c.id }}">{{ c.name }} — {{ c.role }}</option>
         {% endfor %}
       </select>
-      <button type="submit"
-              class="btn-gold w-full">
-        Sign in
-      </button>
+      <button type="submit" class="btn-gold w-full">Sign in</button>
     </form>
     {% endif %}
 
-    {% if not supabase_ready and not dev_ready %}
+    {% if not email_ready and not dev_ready %}
     <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
-      Sign-in isn't available: Supabase Auth is not configured.
+      Sign-in isn't available yet: email sending hasn't been set up.
     </div>
     {% endif %}
 

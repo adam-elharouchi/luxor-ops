@@ -18,10 +18,12 @@ def build_config() -> dict:
         # Optional: when set, the whole site asks for this code first (see access.py).
         "DEMO_ACCESS_CODE": os.environ.get("DEMO_ACCESS_CODE", "").strip(),
         "DEBUG": env == "development",
-        # Supabase Auth (Phase 1)
-        "SUPABASE_URL": os.environ.get("SUPABASE_URL", ""),
-        "SUPABASE_ANON_KEY": os.environ.get("SUPABASE_ANON_KEY", ""),
-        "SUPABASE_SERVICE_ROLE_KEY": os.environ.get("SUPABASE_SERVICE_ROLE_KEY", ""),
+        # Outgoing email (sign-in links, reminders). Any SMTP provider.
+        "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
+        "SMTP_PORT": os.environ.get("SMTP_PORT", "587").strip(),
+        "SMTP_USERNAME": os.environ.get("SMTP_USERNAME", "").strip(),
+        "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", "").strip(),
+        "MAIL_FROM": os.environ.get("MAIL_FROM", "").strip(),
         # AI layer (Phase 4, optional). Set ONE key; Anthropic wins if both are
         # present. GOOGLE_API_KEY is accepted as an alias for GEMINI_API_KEY.
         # Stripped: a key pasted into a dashboard easily picks up a space or
