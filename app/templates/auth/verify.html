@@ -1,16 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Sign in · Luxor Ops{% endblock %}
+{% block title %}Set a new password · Luxor Ops{% endblock %}
 {% block content %}
-<div class="max-w-sm mx-auto mt-10 space-y-5">
-  <div class="text-center">
-    <div class="mx-auto mb-5 w-fit rounded-xl bg-ink px-5 py-3"><img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="163" height="48" class="h-12 w-auto"></div>
-    <h1 class="mt-1.5">Welcome back</h1>
-  </div>
+<div class="max-w-sm mx-auto mt-8 space-y-5">
+  {% with heading="Set a new password", sub=name %}{% include "auth/_brand.html" %}{% endwith %}
   <form method="post" action="{{ url_for('auth.verify') }}" class="card p-5 space-y-3">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="t" value="{{ token }}">
-    <button type="submit" class="btn-gold w-full py-2.5">Sign in as {{ name }}</button>
-    <p class="text-xs text-slate-500">Not you? Close this page; the link expires on its own.</p>
+    <label for="password" class="block text-sm font-medium text-slate-700">New password</label>
+    <input id="password" name="password" type="password" required minlength="{{ min_password }}" autocomplete="new-password" class="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base">
+    <label for="password2" class="block text-sm font-medium text-slate-700">New password again</label>
+    <input id="password2" name="password2" type="password" required minlength="{{ min_password }}" autocomplete="new-password" class="w-full rounded-md border border-slate-300 px-3 py-2.5 text-base">
+    <p class="text-xs text-slate-500">At least {{ min_password }} characters.</p>
+    <button type="submit" class="btn-gold w-full py-2.5">Save and sign in</button>
   </form>
 </div>
 {% endblock %}

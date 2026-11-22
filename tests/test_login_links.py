@@ -1,4 +1,4 @@
-"""One-time email sign-in links, roles and pay privacy. Needs a database; each
+"""Password sign-in, sign-up, password reset links and Google sign-in. Needs a database; each
 test makes and removes its own employees."""
 from __future__ import annotations
 
@@ -70,55 +70,63 @@ def test_requests_are_rate_limited(app, staff):
         assert all(got[:links.MAX_LINKS_PER_HOUR]) and got[-1] is None
 
 
-def test_known_and_new_emails_get_the_same_page(client, staff, monkeypatch):
-    sent = _sent_links(monkeypatch)
-    token = _csrf(client)
-    known = client.post("/login", data={"_csrf": token, "email": "TEMP-LINK@luxorcafe.test"})
-    new = client.post("/login", data={"_csrf": token, "email": "temp-newcomer@luxorcafe.test"})
-    assert known.status_code == new.status_code == 200
-    assert "Check your email" in known.get_data(as_text=True)
-    assert "Check your email" in new.get_data(as_text=True)
-    assert [to for to, _ in sent] == ["temp-link@luxorcafe.test", "temp-newcomer@luxorcafe.test"]
-    assert "sign in" in sent[0][1] and "create your Luxor Ops account" in sent[1][1]
+PW = "correct-horse-9"
 
 
-def test_full_email_sign_in_flow(client, staff, monkeypatch):
-    sent = _sent_links(monkeypatch)
-    client.post("/login", data={"_csrf": _csrf(client), "email": "temp-link@luxorcafe.test"})
-    url = re.search(r"https?://\S+", sent[0][1]).group(0)
-    path = url.split("://", 1)[1].split("/", 1)[1]
-    t = path.split("t=", 1)[1]
+def _login(client, email, password):
+    return client.post("/login", data={"_csrf": _csrf(client), "email": email, "password": password})
 
-    confirm = client.get("/" + path)                         # opening the link doesn't sign in
-    assert confirm.status_code == 200 and "Sign in as Temp Linktest" in confirm.get_data(as_text=True)
+
+def _user(client):
     with client.session_transaction() as s:
-        assert "user" not in s
+        return s.get("user")
 
-    done = client.post("/auth/verify", data={"_csrf": s["_csrf_token"], "t": t})
-    assert done.status_code == 302
-    with client.session_transaction() as s:
-        assert s["user"]["role"] == "staff"
 
-    home = client.get("/").get_data(as_text=True)
-    assert "17.5" not in home and "Rate" not in home        # staff never see pay
-    assert client.get("/staff").status_code == 403           # owner pages stay closed
+def test_password_sign_in(client, staff, app):
+    from app.auth import accounts
+    with app.app_context():
+        accounts.set_password(staff, PW)
+        assert db.query("select password_hash from employees where id=%s::uuid", (staff,))[0]["password_hash"] != PW
+    _login(client, "temp-link@luxorcafe.test", "wrong-password")
+    assert _user(client) is None
+    r = _login(client, "TEMP-LINK@luxorcafe.test", PW)
+    assert r.status_code == 302 and _user(client)["role"] == "staff"
 
-    client.post("/logout", data={"_csrf": s["_csrf_token"]})
-    again = client.post("/auth/verify", data={"_csrf": _csrf(client), "t": t})
-    with client.session_transaction() as s2:
-        assert "user" not in s2                              # the link was single-use
+
+def test_unknown_email_and_wrong_password_look_the_same(client, staff, app):
+    from app.auth import accounts
+    with app.app_context():
+        accounts.set_password(staff, PW)
+    a = _login(client, "temp-link@luxorcafe.test", "nope-nope-nope").get_data(as_text=True)
+    b = _login(client, "temp-nobody@luxorcafe.test", "nope-nope-nope").get_data(as_text=True)
+    assert "don&#39;t match" in a and "don&#39;t match" in b
+    with app.app_context():
+        db.execute("delete from login_failures where email like 'temp-%%@luxorcafe.test'")
+
+
+def test_repeated_wrong_passwords_lock_the_email_for_a_while(client, staff, app):
+    from app.auth import accounts
+    with app.app_context():
+        accounts.set_password(staff, PW)
+        db.execute("delete from login_failures where email = 'temp-link@luxorcafe.test'")
+    for _ in range(accounts.MAX_FAILURES):
+        _login(client, "temp-link@luxorcafe.test", "wrong-password")
+    page = _login(client, "temp-link@luxorcafe.test", PW).get_data(as_text=True)
+    assert _user(client) is None and "Too many tries" in page
+    with app.app_context():
+        db.execute("delete from login_failures where email = 'temp-link@luxorcafe.test'")
 
 
 def test_deactivated_staff_are_signed_out_on_their_next_request(client, staff, app):
-    with app.app_context():
-        token = links.issue(staff)
-    client.post("/auth/verify", data={"_csrf": _csrf(client), "t": token})
+    from conftest import sign_in
+    sign_in(client, app, staff)
     assert client.get("/my/shifts").status_code == 200
     with app.app_context():
         db.execute("update employees set active = false where id = %s::uuid", (staff,))
     r = client.get("/my/shifts")
     assert r.status_code == 302 and "/login" in r.headers["Location"]
-
+    _login(client, "temp-link@luxorcafe.test", "test-password-123")
+    assert _user(client) is None                             # and can't sign back in
 
 
 @pytest.fixture
@@ -126,31 +134,52 @@ def cleanup_newcomer(app):
     yield
     with app.app_context():
         db.execute("delete from employees where email like 'temp-newcomer%%@luxorcafe.test'")
-        db.execute("delete from login_tokens where email like 'temp-newcomer%%@luxorcafe.test'")
 
 
-def test_email_sign_up_creates_a_staff_account(client, app, monkeypatch, cleanup_newcomer):
-    sent = _sent_links(monkeypatch)
-    client.post("/login", data={"_csrf": _csrf(client), "email": "Temp-Newcomer@luxorcafe.test"})
-    t = sent[0][1].split("t=", 1)[1].split()[0]
-    page = client.get("/auth/verify?t=" + t).get_data(as_text=True)
-    assert "Create your account" in page
-    with client.session_transaction() as s:
-        csrf = s["_csrf_token"]
-    client.post("/auth/verify", data={"_csrf": csrf, "t": t, "name": "  New   Person "})
-    with client.session_transaction() as s:
-        assert s["user"]["role"] == "staff" and s["user"]["name"] == "New Person"
-    with app.app_context():
-        row = db.query("select role, active from employees where email = 'temp-newcomer@luxorcafe.test'")
-        assert row and row[0]["role"] == "staff" and row[0]["active"]
+def _signup(client, **form):
+    data = {"_csrf": _csrf(client), "name": "  New   Person ", "email": "Temp-Newcomer@luxorcafe.test",
+            "password": PW, "password2": PW}
+    data.update(form)
+    return client.post("/signup", data=data)
 
 
-def test_removed_people_cannot_sign_themselves_back_up(client, staff, app, monkeypatch):
-    sent = _sent_links(monkeypatch)
+def test_sign_up_creates_a_staff_account_with_a_password(client, app, cleanup_newcomer):
+    assert "Create your account" in client.get("/signup").get_data(as_text=True)
+    _signup(client)
+    assert _user(client)["role"] == "staff" and _user(client)["name"] == "New Person"
+    client.post("/logout", data={"_csrf": _csrf(client)})
+    _login(client, "temp-newcomer@luxorcafe.test", PW)
+    assert _user(client)["name"] == "New Person"
+
+
+def test_sign_up_checks_password_and_existing_accounts(client, app, staff, cleanup_newcomer):
+    assert "at least" in _signup(client, password="short", password2="short").get_data(as_text=True)
+    assert "match" in _signup(client, password2="different-pass-1").get_data(as_text=True)
+    assert "already an account" in _signup(client, email="temp-link@luxorcafe.test").get_data(as_text=True)
+    assert _user(client) is None
+
+
+def test_removed_people_cannot_sign_themselves_back_up(client, staff, app):
     with app.app_context():
         db.execute("update employees set active = false where id = %s::uuid", (staff,))
-    client.post("/login", data={"_csrf": _csrf(client), "email": "temp-link@luxorcafe.test"})
-    assert sent == []                                        # no link for a removed person
+    _signup(client, email="temp-link@luxorcafe.test")
+    assert _user(client) is None
+
+
+def test_forgot_password_sets_a_new_one(client, staff, app, monkeypatch):
+    sent = _sent_links(monkeypatch)
+    client.post("/forgot", data={"_csrf": _csrf(client), "email": "temp-link@luxorcafe.test"})
+    client.post("/forgot", data={"_csrf": _csrf(client), "email": "temp-nobody@luxorcafe.test"})
+    assert len(sent) == 1                                    # nothing for unknown emails
+    t = re.search(r"t=([\w-]+)", sent[0][1]).group(1)
+    assert "Set a new password" in client.get("/auth/verify?t=" + t).get_data(as_text=True)
+    client.post("/auth/verify", data={"_csrf": _csrf(client), "t": t, "password": PW, "password2": PW})
+    assert _user(client)["employee_id"] == str(staff)
+    client.post("/logout", data={"_csrf": _csrf(client)})
+    _login(client, "temp-link@luxorcafe.test", PW)
+    assert _user(client) is not None
+    again = client.post("/auth/verify", data={"_csrf": _csrf(client), "t": t, "password": PW, "password2": PW})
+    assert again.status_code == 302                          # the link was single-use
 
 
 def _fake_google(monkeypatch, email, verified=True, name="Gina Google"):

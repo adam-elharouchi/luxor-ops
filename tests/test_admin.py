@@ -36,10 +36,8 @@ def _csrf(client):
 
 
 def _sign_in(client, app, emp_id):
-    from app.auth import links
-    with app.app_context():
-        token = links.issue(emp_id)
-    client.post("/auth/verify", data={"_csrf": _csrf(client), "t": token})
+    from conftest import sign_in
+    sign_in(client, app, emp_id)
 
 
 def test_admin_has_owner_access_and_view_as(client, app, team):

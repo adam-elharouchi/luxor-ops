@@ -1,9 +1,8 @@
-"""One-time sign-in links.
+"""One-time links, used for "Forgot password".
 
 A link carries a random token. Only its SHA-256 is stored; a token works once,
-for TOKEN_TTL_MINUTES. A link is either for an existing employee (sign in) or
-for a new email (sign up: using it creates a staff account). Requests are
-limited per person so the form can't be used to flood someone's inbox.
+for TOKEN_TTL_MINUTES. Requests are limited per person so the form can't be
+used to flood someone's inbox.
 """
 from __future__ import annotations
 
@@ -43,11 +42,6 @@ def _new(employee_id=None, email=None) -> Optional[str]:
 def issue(employee_id) -> Optional[str]:
     """A sign-in token for an existing employee, or None if they asked too often."""
     return _new(employee_id=employee_id)
-
-
-def issue_signup(email: str) -> Optional[str]:
-    """A sign-up token for an email not on the staff list, or None if rate-limited."""
-    return _new(email=email.lower())
 
 
 def _resolve(row) -> Optional[dict]:

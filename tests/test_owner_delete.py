@@ -37,14 +37,8 @@ def team(app):
 
 
 def _sign_in(client, app, emp_id):
-    from app.auth import links
-    client.get("/login")
-    with client.session_transaction() as s:
-        csrf = s["_csrf_token"]
-    with app.app_context():
-        token = links.issue(emp_id)
-    client.post("/auth/verify", data={"_csrf": csrf, "t": token})
-    return csrf
+    from conftest import sign_in
+    return sign_in(client, app, emp_id)
 
 
 def _exists(table, row_id):

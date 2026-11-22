@@ -54,18 +54,19 @@ def test_bad_hours_are_refused(app):
 
 
 def test_settings_page_adds_a_closed_day(client, app):
-    from app.auth import links
+    from conftest import sign_in
+    from app.people import service as people
     with app.app_context():
-        owner = db.query("select id from employees where role='owner' and active limit 1")
-        if not owner:
-            pytest.skip("No owner")
-        token = links.issue(owner[0]["id"])
-    client.get("/login")
-    with client.session_transaction() as s:
-        csrf = s["_csrf_token"]
-    client.post("/auth/verify", data={"_csrf": csrf, "t": token})
-    client.post("/settings/special-days", data={"_csrf": csrf, "day": THU.isoformat(), "closed": "on"})
-    with app.app_context():
-        assert settings.week_hours(default_location_id(), WEEK)[3]["special"]
-    page = client.get(f"/schedule?week={WEEK.isoformat()}").get_data(as_text=True)
-    assert "Special hours this week" in page and "closed" in page
+        db.execute("delete from employees where email = 'temp-special-owner@luxorcafe.test'")
+        owner = people.create_employee(default_location_id(), "Temp Special Owner",
+                                       "temp-special-owner@luxorcafe.test", "owner", 0, 20, None)
+    try:
+        csrf = sign_in(client, app, owner)
+        client.post("/settings/special-days", data={"_csrf": csrf, "day": THU.isoformat(), "closed": "on"})
+        with app.app_context():
+            assert settings.week_hours(default_location_id(), WEEK)[3]["special"]
+        page = client.get(f"/schedule?week={WEEK.isoformat()}").get_data(as_text=True)
+        assert "Special hours this week" in page and "closed" in page
+    finally:
+        with app.app_context():
+            db.execute("delete from employees where id = %s::uuid", (owner,))
