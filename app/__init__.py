@@ -12,7 +12,7 @@ from flask import Flask, render_template, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import db
-from .auth.session import current_user, refresh_session_user
+from .auth.session import current_user, impersonator, refresh_session_user
 from .config import build_config
 from .access import register_access_gate
 from .security import csrf_token, register_csrf
@@ -44,7 +44,8 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_globals():
-        return {"current_user": current_user(), "csrf_token": csrf_token}
+        return {"current_user": current_user(), "impersonator": impersonator(),
+                "csrf_token": csrf_token}
 
     from .auth import bp as auth_bp
     from .availability import bp as availability_bp

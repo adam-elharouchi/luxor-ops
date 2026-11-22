@@ -69,7 +69,7 @@
 </head>
 <body class="bg-cream text-slate-800 font-sans antialiased min-h-screen flex flex-col">
   {% set bp = request.blueprint %}
-  {% if current_user and current_user.role == 'owner' %}
+  {% if current_user and current_user.role in ('owner', 'admin') %}
     {% set nav = [
       ('main.index', 'Home', 'main'),
       ('scheduling.schedule', 'Schedule', 'scheduling'),
@@ -78,7 +78,8 @@
       ('inventory.ingredients', 'Inventory', 'inventory'),
       ('promotions.index', 'Promotions', 'promotions'),
       ('settings.settings_home', 'Settings', 'settings'),
-    ] %}
+    ] + ([('auth.view_as_page', 'View as', 'auth')] if current_user.role == 'admin' and not impersonator else []) %}
+
   {% elif current_user %}
     {% set nav = [
       ('main.index', 'Home', 'main'),
@@ -113,7 +114,7 @@
       {% if current_user %}
       <div class="hidden lg:flex items-center gap-3 text-sm whitespace-nowrap">
         <span class="hidden xl:inline text-slate-400">{{ current_user.name }}</span>
-        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border {{ 'border-gold/50 text-gold' if current_user.role == 'owner' else 'border-white/15 text-slate-400' }}">{{ current_user.role }}</span>
+        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border {{ 'border-gold/50 text-gold' if current_user.role in ('owner', 'admin') else 'border-white/15 text-slate-400' }}">{{ current_user.role }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
           <button class="text-slate-400 hover:text-white">Sign out</button>
@@ -145,6 +146,18 @@
     </div>
     {% endif %}
   </header>
+
+  {% if impersonator %}
+  <div class="bg-gold text-ink-2">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span>Viewing as <b>{{ current_user.name }}</b> ({{ current_user.role }}). This is exactly what they see.</span>
+      <form method="post" action="{{ url_for('auth.view_as_stop') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="rounded-md bg-ink-2 text-white px-3 py-1 text-xs font-medium hover:bg-ink">Back to admin</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}

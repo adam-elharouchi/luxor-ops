@@ -84,12 +84,14 @@ def staff_update(employee_id):
     if not name or not email:
         flash("Name and email are required.", "error")
         return redirect(url_for("people.staff_edit", employee_id=employee_id))
+    # The admin role is set only in the database; editing the record keeps it.
+    role = "admin" if emp["role"] == "admin" else _role(request.form.get("role", "staff"))
     try:
         service.update_employee(
             employee_id,
             name,
             email,
-            _role(request.form.get("role", "staff")),
+            role,
             _float_or(request.form.get("hourly_rate")),
             _int_or(request.form.get("max_hours_per_week"), 40),
             _int_or(request.form.get("min_hours_per_week")),
@@ -113,6 +115,9 @@ def staff_toggle_active(employee_id):
     emp = service.get_employee(employee_id)
     if not emp:
         abort(404)
+    if emp["role"] == "admin":
+        flash("The admin account can't be deactivated here.", "error")
+        return redirect(url_for("people.staff_list"))
     service.set_active(employee_id, not emp["active"])
     verb = "Reactivated" if not emp["active"] else "Deactivated"
     flash(f"{verb} {emp['name']}.", "info")

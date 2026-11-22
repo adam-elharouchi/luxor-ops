@@ -57,7 +57,7 @@
         <tr class="border-t border-slate-100 {{ 'opacity-50' if not e.active }}">
           <td class="py-2 px-4">
             <div class="font-medium">{{ e.name }}
-              {% if e.role == 'owner' %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">owner</span>{% endif %}
+              {% if e.role in ('owner', 'admin') %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ e.role }}</span>{% endif %}
               {% if not e.active %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">inactive</span>{% endif %}
             </div>
             <div class="text-xs text-slate-400">{{ e.email }}</div>

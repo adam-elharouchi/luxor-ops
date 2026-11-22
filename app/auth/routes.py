@@ -7,8 +7,10 @@ from typing import Optional
 from flask import abort, current_app, flash, redirect, render_template, request, session, url_for
 
 from . import accounts, bp, google, links, service
-from .. import mail
-from .session import current_user, login_user, logout_user
+from .. import db, mail
+from .decorators import admin_required
+from .session import (current_user, impersonator, login_user, logout_user,
+                      start_impersonation, stop_impersonation)
 
 REMOVED_MESSAGE = "Your access to Luxor Ops was removed. Ask the owner if that's a mistake."
 BAD_LINK_MESSAGE = "That sign-in link is invalid, expired or already used. Ask for a new one."
@@ -179,3 +181,36 @@ def logout():
     logout_user()
     flash("Signed out.", "info")
     return redirect(url_for("auth.login"))
+
+
+# ---- super-admin: view the app as anyone ------------------------------------
+
+@bp.route("/admin/view-as")
+@admin_required
+def view_as_page():
+    people_rows = db.query(
+        "select id, name, email, role from employees where active and role <> 'admin' "
+        "order by case role when 'owner' then 0 else 1 end, name")
+    return render_template("auth/view_as.html", people=people_rows)
+
+
+@bp.route("/admin/view-as", methods=["POST"])
+@admin_required
+def view_as_start():
+    rows = db.query("select id, name, email, role from employees where id = %s::uuid "
+                    "and active and role <> 'admin'", (request.form.get("employee_id", ""),))
+    if not rows:
+        flash("That person isn't on the active team.", "error")
+        return redirect(url_for("auth.view_as_page"))
+    start_impersonation(rows[0])
+    return redirect(url_for("main.index"))
+
+
+@bp.route("/admin/stop", methods=["POST"])
+def view_as_stop():
+    """Reachable while viewing as someone, whatever their role."""
+    if impersonator() is None:
+        return redirect(url_for("main.index"))
+    stop_impersonation()
+    flash("Back to your admin account.", "info")
+    return redirect(url_for("auth.view_as_page"))

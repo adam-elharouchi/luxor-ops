@@ -263,3 +263,14 @@ remaining step for a live demo is the deploy (Supabase + Render — owner accoun
 
 **Verification**
 - 90 tests pass, including email sign-up, Google sign-in and sign-up with the HTTP calls mocked, an unverified Google email refused, a forged sign-in state refused, and removed people locked out.
+
+## 2026-11-21 — Step 1c: super-admin and real mode switched on
+
+**Built**
+- An `admin` role (migration 0010) with everything an owner can do, plus **View as**: the admin picks any active team member and sees the app exactly as they do, under a gold "Viewing as … / Back to admin" banner. Staff permissions apply while viewing (no pay, no owner screens).
+- The admin role is granted only in the database: sign-up never creates it, and an owner can't change or deactivate it from the Staff screen. If the admin loses access, any "view as" session ends too.
+- Adam's account is the admin until Abdel's real email is confirmed on Monday.
+- The live app now runs `FLASK_ENV=production`: the pick-a-name login is gone; sign-in is by email link (sent from Gmail as "Luxor Ops") or, once the OAuth client exists, Google.
+
+**Verification**
+- 95 tests pass, including View as (staff view, permissions, return), admin-only access, the admin role surviving an owner's edit and deactivation attempt, and sign-up never creating an admin.

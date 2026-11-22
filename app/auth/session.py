@@ -9,11 +9,12 @@ from flask import session
 from .. import db
 
 SESSION_KEY = "user"
+IMPERSONATOR_KEY = "impersonator"   # the admin's own identity while viewing as someone
+OWNER_ROLES = ("owner", "admin")
 
 
-def login_user(employee: dict) -> None:
-    session.permanent = True
-    session[SESSION_KEY] = {
+def _snapshot(employee: dict) -> dict:
+    return {
         "employee_id": str(employee["id"]),
         "name": employee["name"],
         "email": employee["email"],
@@ -21,8 +22,30 @@ def login_user(employee: dict) -> None:
     }
 
 
+def login_user(employee: dict) -> None:
+    session.permanent = True
+    session[SESSION_KEY] = _snapshot(employee)
+
+
 def logout_user() -> None:
     session.pop(SESSION_KEY, None)
+    session.pop(IMPERSONATOR_KEY, None)
+
+
+def impersonator() -> Optional[dict]:
+    """The admin behind the current view, when an admin is viewing as someone."""
+    return session.get(IMPERSONATOR_KEY)
+
+
+def start_impersonation(target: dict) -> None:
+    session[IMPERSONATOR_KEY] = session[SESSION_KEY]
+    login_user(target)
+
+
+def stop_impersonation() -> None:
+    admin = session.pop(IMPERSONATOR_KEY, None)
+    if admin:
+        session[SESSION_KEY] = admin
 
 
 def current_user() -> Optional[dict]:
@@ -36,15 +59,26 @@ def refresh_session_user() -> None:
     user = session.get(SESSION_KEY)
     if not user:
         return
+    admin = session.get(IMPERSONATOR_KEY)
+    ids = [user["employee_id"]] + ([admin["employee_id"]] if admin else [])
     try:
-        rows = db.query(
-            "select id, name, email, role, active from employees where id = %s::uuid",
-            (user["employee_id"],))
+        rows = {str(r["id"]): r for r in db.query(
+            "select id, name, email, role, active from employees where id = any(%s::uuid[])",
+            (ids,))}
     except Exception:  # noqa: BLE001 — never lock everyone out on a DB blip
         return
-    if not rows or not rows[0]["active"]:
-        logout_user()
+    if admin:
+        a = rows.get(admin["employee_id"])
+        if not a or not a["active"] or a["role"] != "admin":
+            logout_user()                 # the admin lost access: end everything
+            return
+        session[IMPERSONATOR_KEY] = _snapshot(a)
+    row = rows.get(user["employee_id"])
+    if not row or not row["active"]:
+        if admin:
+            stop_impersonation()          # the person being viewed was removed
+        else:
+            logout_user()
         return
-    row = rows[0]
     if (row["role"], row["name"], row["email"]) != (user["role"], user["name"], user["email"]):
         login_user(row)

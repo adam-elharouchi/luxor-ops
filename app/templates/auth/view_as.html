@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}View as · Luxor Ops{% endblock %}
+{% block content %}
+<div class="space-y-5 max-w-2xl">
+  <div>
+    <div class="eyebrow">Admin</div>
+    <h1 class="mt-1.5">View the app as someone</h1>
+    <p class="text-sm text-slate-500 mt-2">See exactly what the owner or a staff member sees. A gold banner stays at the top until you go back to your admin account.</p>
+  </div>
+  <div class="card divide-y divide-slate-100">
+    {% for p in people %}
+    <form method="post" action="{{ url_for('auth.view_as_start') }}" class="flex items-center justify-between gap-3 px-4 py-3">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="employee_id" value="{{ p.id }}">
+      <div class="min-w-0">
+        <div class="font-medium text-slate-900 truncate">{{ p.name }}
+          {% if p.role == 'owner' %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">owner</span>{% endif %}
+        </div>
+        <div class="text-xs text-slate-500 truncate">{{ p.email }}</div>
+      </div>
+      <button class="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:border-gold hover:bg-indigo-50">View as</button>
+    </form>
+    {% else %}
+    <p class="px-4 py-3 text-sm text-slate-500">No active team members yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

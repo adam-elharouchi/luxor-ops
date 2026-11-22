@@ -4,7 +4,7 @@ import functools
 
 from flask import abort, redirect, request, url_for
 
-from .session import current_user
+from .session import OWNER_ROLES, current_user, impersonator
 
 
 def login_required(view):
@@ -23,7 +23,21 @@ def owner_required(view):
         user = current_user()
         if user is None:
             return redirect(url_for("auth.login", next=request.path))
-        if user.get("role") != "owner":
+        if user.get("role") not in OWNER_ROLES:
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def admin_required(view):
+    """Only the super-admin, acting as themselves (not while viewing as someone)."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return redirect(url_for("auth.login", next=request.path))
+        if impersonator() is not None or user.get("role") != "admin":
             abort(403)
         return view(*args, **kwargs)
 

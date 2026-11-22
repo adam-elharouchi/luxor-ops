@@ -5,10 +5,9 @@
 # region: virginia puts the app next to the Supabase database (AWS us-east-1).
 # From Oregon, new database connections failed intermittently.
 #
-# FLASK_ENV=development keeps the pick-a-user demo login enabled on the live
-# site. To require real magic-link login instead, set FLASK_ENV=production and
-# add SUPABASE_URL + SUPABASE_ANON_KEY. Set DEMO_ACCESS_CODE to put an access
-# code in front of the whole site.
+# FLASK_ENV=production: real sign-in only (email link or Google); the
+# pick-a-name demo login is off. The demo site is a separate service. Set
+# DEMO_ACCESS_CODE to put an access code in front of the whole site.
 services:
   - type: web
     name: luxor-ops
@@ -44,6 +43,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: FLASK_ENV
-        value: development
+        value: production
       - key: PYTHON_VERSION
         value: "3.12.7"
