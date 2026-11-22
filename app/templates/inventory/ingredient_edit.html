@@ -19,5 +19,12 @@
     <div class="col-span-2 pt-1"><button class="rounded-md bg-indigo-600 text-white text-sm px-4 py-2 hover:bg-indigo-700">Save</button>
       <a href="{{ url_for('inventory.ingredients') }}" class="ml-2 text-sm text-slate-500 hover:underline">Cancel</a></div>
   </form>
+  <form method="post" action="{{ url_for('inventory.ingredient_delete', ingredient_id=ing.id) }}"
+        data-confirm="Delete {{ ing.name }}? It will also be removed from every recipe, along with its stock counts and deliveries. This can't be undone."
+        class="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <span class="text-red-800">Remove this ingredient from Luxor Ops.</span>
+    <button class="rounded-md border border-red-300 bg-white px-3 py-1.5 text-red-700 hover:bg-red-100">Delete</button>
+  </form>
 </div>
 {% endblock %}

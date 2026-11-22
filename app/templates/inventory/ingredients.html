@@ -2,7 +2,7 @@
 {% block title %}Inventory · Luxor Ops{% endblock %}
 {% macro invnav(active) %}
 <nav class="flex flex-wrap gap-3 text-sm">
-  {% for key, label, ep in [('ingredients','Ingredients','inventory.ingredients'), ('recipes','Recipes','inventory.recipes'), ('reorder','Reorder','inventory.reorder'), ('variance','Variance','inventory.variance'), ('count','Count','inventory.count'), ('delivery','Delivery','inventory.delivery')] %}
+  {% for key, label, ep in [('ingredients','Ingredients','inventory.ingredients'), ('recipes','Menu','inventory.recipes'), ('reorder','Reorder','inventory.reorder'), ('variance','Variance','inventory.variance'), ('count','Count','inventory.count'), ('delivery','Delivery','inventory.delivery')] %}
   <a href="{{ url_for(ep) }}" class="{{ 'text-indigo-600 font-medium' if active==key else 'text-slate-500 hover:text-slate-800' }}">{{ label }}</a>
   {% endfor %}
 </nav>

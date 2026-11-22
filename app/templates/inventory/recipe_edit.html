@@ -35,5 +35,26 @@
     <label>Qty per unit<input name="quantity" type="number" step="0.0001" value="1" class="mt-1 w-24 rounded-md border border-slate-300 px-2 py-1"></label>
     <button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Add</button>
   </form>
+
+  <form method="post" action="{{ url_for('inventory.menu_item_update', menu_item_id=mi.id) }}"
+        class="rounded-lg border border-slate-200 bg-white p-4 space-y-3 text-sm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="font-medium text-slate-900">Item details</div>
+    <label class="block">Name<input name="name" required maxlength="120" value="{{ mi.name }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label>Price ($)<input name="price" type="number" step="0.01" min="0" value="{{ '%.2f'|format(mi.price_cents / 100) }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+      <label>Clover item ID<input name="clover_item_id" maxlength="64" value="{{ mi.clover_item_id or '' }}" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+    </div>
+    <label class="flex items-center gap-2"><input type="checkbox" name="active" {% if mi.active %}checked{% endif %}> On the menu</label>
+    <button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Save</button>
+  </form>
+
+  <form method="post" action="{{ url_for('inventory.menu_item_delete', menu_item_id=mi.id) }}"
+        data-confirm="Delete {{ mi.name }} and its recipe? This can't be undone. To take it off the menu for now, untick On the menu instead."
+        class="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <span class="text-red-800">Remove this item from Luxor Ops.</span>
+    <button class="rounded-md border border-red-300 bg-white px-3 py-1.5 text-red-700 hover:bg-red-100">Delete</button>
+  </form>
 </div>
 {% endblock %}

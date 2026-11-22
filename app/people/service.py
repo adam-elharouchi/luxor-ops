@@ -148,3 +148,14 @@ def delete_position(position_id) -> None:
 
 def count_active_employees() -> int:
     return db.query("select count(*) as n from employees where active")[0]["n"]
+
+
+def delete_employee(employee_id) -> None:
+    """Remove a person and everything that belongs only to them (shifts,
+    availability, time off, timesheets, sign-in links). Counts and deliveries
+    they recorded stay, with no name attached."""
+    db.execute("delete from employees where id=%s::uuid", (employee_id,))
+
+
+def active_owner_count() -> int:
+    return db.query("select count(*) as n from employees where role='owner' and active")[0]["n"]

@@ -76,6 +76,13 @@
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               <button class="ml-2 text-slate-400 hover:text-slate-700">{{ 'reactivate' if not e.active else 'deactivate' }}</button>
             </form>
+            {% if e.role != 'admin' %}
+            <form method="post" action="{{ url_for('people.staff_delete', employee_id=e.id) }}" class="inline"
+                  data-confirm="Delete {{ e.name }}? This removes them with their shifts, availability and timesheets, and can't be undone. To stop someone signing in but keep their history, deactivate instead.">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="ml-2 text-slate-400 hover:text-red-600">delete</button>
+            </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}

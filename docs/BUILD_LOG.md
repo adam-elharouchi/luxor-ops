@@ -274,3 +274,7 @@ remaining step for a live demo is the deploy (Supabase + Render — owner accoun
 
 **Verification**
 - 95 tests pass, including View as (staff view, permissions, return), admin-only access, the admin role surviving an owner's edit and deactivation attempt, and sign-up never creating an admin.
+
+## Step 1d: the owner can delete, not just switch off
+
+Abdel asked to clean up the roster and the menu himself. The owner can now delete a staff member outright (with their shifts, availability and timesheets), delete an ingredient (it also leaves every recipe), and add, edit or delete menu items, with price, Clover item ID and an "on the menu" switch. Every delete asks first and says what goes with it. Deactivating stays the gentler choice: it keeps history and stops that email signing up again, while a deleted person could sign up as new. The admin account, your own account and the last owner can't be deleted.

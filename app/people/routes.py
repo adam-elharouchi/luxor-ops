@@ -4,6 +4,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from . import bp, service
 from ..auth.decorators import owner_required
+from ..auth.session import current_user
 
 VALID_ROLES = {"owner", "staff"}
 
@@ -121,6 +122,24 @@ def staff_toggle_active(employee_id):
     service.set_active(employee_id, not emp["active"])
     verb = "Reactivated" if not emp["active"] else "Deactivated"
     flash(f"{verb} {emp['name']}.", "info")
+    return redirect(url_for("people.staff_list"))
+
+
+@bp.route("/staff/<employee_id>/delete", methods=["POST"])
+@owner_required
+def staff_delete(employee_id):
+    emp = service.get_employee(employee_id)
+    if not emp:
+        abort(404)
+    if emp["role"] == "admin":
+        flash("The admin account can't be deleted here.", "error")
+    elif str(emp["id"]) == current_user()["employee_id"]:
+        flash("You can't delete your own account.", "error")
+    elif emp["role"] == "owner" and emp["active"] and service.active_owner_count() <= 1:
+        flash("That's the only owner. Make someone else an owner first.", "error")
+    else:
+        service.delete_employee(employee_id)
+        flash(f"Deleted {emp['name']}, with their shifts, availability and timesheets.", "info")
     return redirect(url_for("people.staff_list"))
 
 

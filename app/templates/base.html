@@ -188,6 +188,11 @@
         btn.setAttribute("aria-expanded", open ? "true" : "false");
       });
     })();
+    // Destructive actions: a form with data-confirm asks before it submits.
+    document.addEventListener("submit", function (e) {
+      var msg = e.target.getAttribute && e.target.getAttribute("data-confirm");
+      if (msg && !window.confirm(msg)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
     // Loading state: forms with class "js-busy" disable their submit button and
     // swap its label (data-busy) while the request is in flight.
     document.addEventListener("submit", function (e) {

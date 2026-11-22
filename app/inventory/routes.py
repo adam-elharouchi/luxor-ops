@@ -55,6 +55,17 @@ def ingredient_update(ingredient_id):
     return redirect(url_for("inventory.ingredients"))
 
 
+@bp.route("/inventory/ingredients/<ingredient_id>/delete", methods=["POST"])
+@owner_required
+def ingredient_delete(ingredient_id):
+    ing = service.get_ingredient(ingredient_id)
+    if not ing:
+        abort(404)
+    service.delete_ingredient(ingredient_id)
+    flash(f"Deleted {ing['name']}.", "info")
+    return redirect(url_for("inventory.ingredients"))
+
+
 # ---- owner: reorder + variance ---------------------------------------------
 
 @bp.route("/inventory/reorder")
@@ -79,6 +90,49 @@ def variance():
 def recipes():
     return render_template("inventory/recipes.html",
                            menu_items=service.list_menu_items(default_location_id()))
+
+
+@bp.route("/inventory/recipes", methods=["POST"])
+@owner_required
+def menu_item_create():
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Give the item a name.", "error")
+        return redirect(url_for("inventory.recipes"))
+    try:
+        new_id = service.create_menu_item(default_location_id(), request.form)
+    except Exception:
+        flash("Could not add it. Is that Clover item ID already used by another item?", "error")
+        return redirect(url_for("inventory.recipes"))
+    flash(f"Added {name}. Now add what goes into it.", "info")
+    return redirect(url_for("inventory.recipe_edit", menu_item_id=new_id))
+
+
+@bp.route("/inventory/recipes/<menu_item_id>/details", methods=["POST"])
+@owner_required
+def menu_item_update(menu_item_id):
+    if not service.get_menu_item(menu_item_id):
+        abort(404)
+    if not (request.form.get("name") or "").strip():
+        flash("The item needs a name.", "error")
+    else:
+        try:
+            service.update_menu_item(menu_item_id, request.form)
+            flash("Saved.", "info")
+        except Exception:
+            flash("Could not save. Is that Clover item ID already used by another item?", "error")
+    return redirect(url_for("inventory.recipe_edit", menu_item_id=menu_item_id))
+
+
+@bp.route("/inventory/recipes/<menu_item_id>/delete", methods=["POST"])
+@owner_required
+def menu_item_delete(menu_item_id):
+    mi = service.get_menu_item(menu_item_id)
+    if not mi:
+        abort(404)
+    service.delete_menu_item(menu_item_id)
+    flash(f"Deleted {mi['name']}.", "info")
+    return redirect(url_for("inventory.recipes"))
 
 
 @bp.route("/inventory/recipes/<menu_item_id>")

@@ -246,3 +246,37 @@ def recent_deliveries(location_id, limit=20):
         where i.location_id=%s::uuid order by d.received_at desc limit %s
         """,
         (location_id, limit))
+
+
+def delete_ingredient(ingredient_id) -> None:
+    """Also removes it from every recipe, with its counts and deliveries."""
+    db.execute("delete from ingredients where id=%s::uuid", (ingredient_id,))
+
+
+# ---- menu items ------------------------------------------------------------
+
+def _cents(value) -> int:
+    return max(0, int(round(_num(value) * 100)))
+
+
+def create_menu_item(location_id, form) -> str:
+    rows = db.execute(
+        "insert into menu_items (location_id, name, price_cents, clover_item_id) "
+        "values (%s::uuid, %s, %s, %s) returning id",
+        (location_id, (form.get("name") or "").strip(), _cents(form.get("price")),
+         (form.get("clover_item_id") or "").strip() or None))
+    return rows[0]["id"]
+
+
+def update_menu_item(menu_item_id, form) -> None:
+    db.execute(
+        "update menu_items set name=%s, price_cents=%s, clover_item_id=%s, active=%s "
+        "where id=%s::uuid",
+        ((form.get("name") or "").strip(), _cents(form.get("price")),
+         (form.get("clover_item_id") or "").strip() or None, form.get("active") == "on",
+         menu_item_id))
+
+
+def delete_menu_item(menu_item_id) -> None:
+    """Removes the item and its recipe. Past sales stay in the sales history."""
+    db.execute("delete from menu_items where id=%s::uuid", (menu_item_id,))

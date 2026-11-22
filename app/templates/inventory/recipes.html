@@ -2,19 +2,30 @@
 {% block title %}Recipes · Luxor Ops{% endblock %}
 {% block content %}
 <div class="space-y-5">
-  <h1>Recipes</h1>
+  <h1>Menu &amp; recipes</h1>
   <a href="{{ url_for('inventory.ingredients') }}" class="text-sm text-slate-500 hover:underline">&larr; Inventory</a>
   <p class="text-sm text-slate-500">Each menu item maps to its ingredients, so Clover sales draw down stock automatically.</p>
 
   <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
     {% for m in menu_items %}
     <a href="{{ url_for('inventory.recipe_edit', menu_item_id=m.id) }}" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-slate-50">
-      <span class="font-medium">{{ m.name }}</span>
+      <span class="font-medium">{{ m.name }}{% if not m.active %} <span class="ml-1 text-xs font-normal text-slate-400">(off the menu)</span>{% endif %}</span>
       <span class="text-slate-400">${{ '%.2f'|format(m.price_cents / 100) }} &rarr;</span>
     </a>
     {% else %}
     <div class="px-4 py-3 text-sm text-slate-400">No menu items yet.</div>
     {% endfor %}
   </div>
+
+  <details class="rounded-lg border border-slate-200 bg-white" {% if not menu_items %}open{% endif %}>
+    <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-indigo-700">+ Add a drink or food item</summary>
+    <form method="post" action="{{ url_for('inventory.menu_item_create') }}" class="grid gap-3 border-t border-slate-100 p-4 text-sm sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Name<input name="name" required maxlength="120" placeholder="e.g. Pistachio latte" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+      <label>Price ($)<input name="price" type="number" step="0.01" min="0" value="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+      <label>Clover item ID <span class="text-slate-400">(optional)</span><input name="clover_item_id" maxlength="64" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
+      <button class="rounded-md bg-indigo-600 text-white px-4 py-2 hover:bg-indigo-700">Add</button>
+    </form>
+  </details>
 </div>
 {% endblock %}
