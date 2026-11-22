@@ -74,3 +74,9 @@ def test_access_code_redirect_target_stays_on_site():
         token = s["_csrf_token"]
     r = client.post("/access", data={"_csrf": token, "code": "let-me-in", "next": "//evil.example"})
     assert r.headers["Location"] == "/"
+
+
+def test_gmail_style_app_password_spaces_are_removed(monkeypatch):
+    monkeypatch.setenv("SMTP_PASSWORD", " abcd efgh ijkl mnop\n")
+    from app.config import build_config
+    assert build_config()["SMTP_PASSWORD"] == "abcdefghijklmnop"

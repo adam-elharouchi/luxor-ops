@@ -22,7 +22,9 @@ def build_config() -> dict:
         "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
         "SMTP_PORT": os.environ.get("SMTP_PORT", "587").strip(),
         "SMTP_USERNAME": os.environ.get("SMTP_USERNAME", "").strip(),
-        "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", "").strip(),
+        # All whitespace removed: Gmail shows app passwords in groups of four
+        # ("abcd efgh ijkl mnop") and people paste them that way.
+        "SMTP_PASSWORD": "".join(os.environ.get("SMTP_PASSWORD", "").split()),
         "MAIL_FROM": os.environ.get("MAIL_FROM", "").strip(),
         # AI layer (Phase 4, optional). Set ONE key; Anthropic wins if both are
         # present. GOOGLE_API_KEY is accepted as an alias for GEMINI_API_KEY.
