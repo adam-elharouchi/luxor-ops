@@ -44,6 +44,41 @@ def service_worker():
     return resp
 
 
+@bp.route("/push/key")
+@login_required
+def push_key():
+    from .. import push
+    return jsonify(key=push.public_key())
+
+
+@bp.route("/push/subscribe", methods=["POST"])
+@login_required
+def push_subscribe():
+    from flask import request
+    from .. import push
+    ok = push.subscribe(current_user()["employee_id"], request.get_json(silent=True) or {},
+                        request.headers.get("User-Agent", ""))
+    return (jsonify(ok=True), 200) if ok else (jsonify(error="That subscription wasn't valid."), 400)
+
+
+@bp.route("/push/unsubscribe", methods=["POST"])
+@login_required
+def push_unsubscribe():
+    from flask import request
+    from .. import push
+    push.unsubscribe((request.get_json(silent=True) or {}).get("endpoint", ""))
+    return jsonify(ok=True)
+
+
+@bp.route("/push/test", methods=["POST"])
+@login_required
+def push_test():
+    from .. import push
+    n = push.send(current_user()["employee_id"], "Luxor Ops alerts are on",
+                  "You'll get a message here for new schedules, shift swaps and reminders.", "/")
+    return jsonify(sent=n)
+
+
 @bp.route("/offline")
 def offline():
     return render_template("offline.html")

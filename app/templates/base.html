@@ -220,6 +220,13 @@
   {% endwith %}
 
   <main class="max-w-5xl w-full mx-auto px-4 py-7 flex-1">
+    {% if current_user and request.endpoint == 'main.index' %}
+    <div id="alerts-card" class="hidden mb-6 rounded-lg border border-gold/40 bg-indigo-50 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3" data-csrf="{{ csrf_token() }}">
+      <span data-msg class="text-slate-700 flex-1 min-w-[12rem]"></span>
+      <button type="button" class="btn-gold hidden">Turn on alerts</button>
+    </div>
+    <script src="{{ url_for('static', filename='js/alerts.js') }}" defer></script>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

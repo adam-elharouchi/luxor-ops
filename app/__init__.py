@@ -39,6 +39,8 @@ def create_app() -> Flask:
     def _check_signed_in_user():
         # A removed staff member loses access at once, and a role change applies
         # at once, instead of waiting for the two-week session to run out.
+        from . import reminders
+        reminders.start(app)            # per worker process, after the fork
         if request.endpoint not in ("static", "main.healthz"):
             refresh_session_user()
 
