@@ -300,3 +300,17 @@ Sign-in was email links only: type your email, open the email, tap the link. Tha
 ## Step 3b: the installed app refreshes itself
 
 On the simulator iPhone, the home-screen app kept showing an old page after an update, because an installed web app has no reload button and iOS resumes it where it was. Now any page that comes back after more than 10 minutes away reloads itself, so staff see the latest schedule and the latest version of the app. It skips the reload if something has been typed on the page, so a half-filled availability form is never lost.
+
+## Step 6: the list from the second planning round
+
+After a walk-through on the phone, Adam asked for a batch of changes. All shipped together:
+
+- **A calmer menu.** On desktop there were nine items in one row. Now there are five: Home, Schedule, Team, Inventory and Promotions, each opening a short list. The person's name opens an account menu (Settings, Import sales, View as, Sign out). On the phone, the menu is in sections, and a bottom tab bar (Home, Schedule, Inventory, Team; for staff: Home, Shifts, Availability, Count) makes it feel like an app.
+- **Sling import removed**, since Sling is cancelled.
+- **Manager role.** A manager can do everything the owner can except see or set pay, make owners, or change the owner's account. Managers are scheduled like staff.
+- **Reasons for shift changes.** Once a schedule is published, adding or removing a shift asks why. The person sees the reason on My shifts, and the schedule lists every change since publishing.
+- **Shift offers.** Someone who can't work a shift offers it to everyone who could work it (trained for the position, able to open or close if needed, free at that time) or to one coworker. Someone takes it, and the owner or a manager approves before the schedule changes. Everyone involved gets a message.
+- **Weekly pay** on the Team menu, owner only: each person's scheduled hours times their rate, the week's total, and the last six weeks.
+- **Counting on the phone.** Counts made with no signal are saved on the phone and sent when it's back online. The camera scans product barcodes to jump to the item (owners and managers link a new barcode once). A shelf photo is read by the AI into suggested counts, each marked for the person to check before submitting.
+- **Notifications.** Email plus phone alerts (for anyone who turns them on in the home-screen app): schedule published, shift added or removed, shift offers and approvals, and availability reminders a day and three hours before the deadline, sent only to people who haven't submitted.
+- **Phone pass.** Every main page was checked at phone width; the staff list became cards on a phone.
