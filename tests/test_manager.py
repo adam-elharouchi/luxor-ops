@@ -63,3 +63,24 @@ def test_owner_can_make_a_manager(client, app, team):
         "role": "manager", "hourly_rate": "23.5", "max_hours_per_week": "20"})
     with app.app_context():
         assert db.query("select role from employees where id=%s::uuid", (team["staff"],))[0]["role"] == "manager"
+
+
+def test_pay_page_is_owner_only_and_adds_up(client, app, team):
+    from datetime import date, datetime, timezone
+    wk = date(2031, 12, 8)
+    with app.app_context():
+        db.execute("delete from schedules where week_start=%s", (wk,))
+        loc = people.default_location_id()
+        sid = db.execute("insert into schedules (location_id, week_start, status) values (%s::uuid, %s, 'published') "
+                         "returning id", (loc, wk))[0]["id"]
+        for d in (8, 9):
+            db.execute("insert into shifts (schedule_id, employee_id, start_datetime, end_datetime) values (%s, %s::uuid, %s, %s)",
+                       (sid, team["staff"], datetime(2031, 12, d, 9, tzinfo=timezone.utc), datetime(2031, 12, d, 13, tzinfo=timezone.utc)))
+        p = people.pay_for_week(loc, wk)
+        db.execute("delete from schedules where week_start=%s", (wk,))
+    assert p["total_hours"] == 8 and p["total_pay"] == 188.0              # 8h x $23.50
+    sign_in(client, app, team["manager"])
+    assert client.get("/staff/pay").status_code == 403
+    owner = app.test_client()
+    sign_in(owner, app, team["owner"])
+    assert owner.get(f"/staff/pay?week={wk.isoformat()}").status_code == 200

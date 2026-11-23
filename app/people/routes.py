@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from . import bp, service
-from ..auth.decorators import owner_required
+from ..auth.decorators import owner_required, pay_required
 from ..auth.session import can_see_pay, current_user
 
 VALID_ROLES = {"owner", "manager", "staff"}
@@ -161,6 +161,24 @@ def staff_delete(employee_id):
         service.delete_employee(employee_id)
         flash(f"Deleted {emp['name']}, with their shifts, availability and timesheets.", "info")
     return redirect(url_for("people.staff_list"))
+
+
+# ---- Pay (owner and admin only) ----------------------------------------------
+
+@bp.route("/staff/pay")
+@pay_required
+def pay():
+    from datetime import date, timedelta
+    try:
+        week = date.fromisoformat(request.args.get("week", ""))
+    except ValueError:
+        today = date.today()
+        week = today - timedelta(days=today.weekday())
+    week = week - timedelta(days=week.weekday())
+    loc = service.default_location_id()
+    return render_template("people/pay.html", week=week, prev_week=week - timedelta(days=7),
+                           next_week=week + timedelta(days=7), p=service.pay_for_week(loc, week),
+                           trend=service.weekly_pay_totals(loc, week))
 
 
 # ---- Positions -------------------------------------------------------------

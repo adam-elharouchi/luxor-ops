@@ -159,3 +159,44 @@ def delete_employee(employee_id) -> None:
 
 def active_owner_count() -> int:
     return db.query("select count(*) as n from employees where role='owner' and active")[0]["n"]
+
+
+# ---- pay (owner and admin only) ----------------------------------------------
+
+def _week_shift_hours(location_id, week_start):
+    """{employee_id: hours} from that week's schedule, and which schedule it was."""
+    sched = db.query("select id, status from schedules where location_id=%s::uuid and week_start=%s",
+                     (location_id, week_start))
+    if not sched:
+        return {}, None
+    rows = db.query(
+        "select employee_id, sum(extract(epoch from (end_datetime - start_datetime)) / 3600.0) as hours, "
+        "count(*) as shifts from shifts where schedule_id=%s::uuid group by employee_id", (sched[0]["id"],))
+    return {str(r["employee_id"]): (float(r["hours"]), int(r["shifts"])) for r in rows}, sched[0]["status"]
+
+
+def pay_for_week(location_id, week_start) -> dict:
+    """Hours x rate for everyone on that week's schedule."""
+    hours, status = _week_shift_hours(location_id, week_start)
+    rows = []
+    if hours:
+        emps = db.query("select id, name, role, hourly_rate from employees where id = any(%s::uuid[]) order by name",
+                        (list(hours.keys()),))
+        for e in emps:
+            h, n = hours[str(e["id"])]
+            rate = float(e["hourly_rate"] or 0)
+            rows.append({"id": e["id"], "name": e["name"], "role": e["role"], "shifts": n,
+                         "hours": round(h, 2), "rate": rate, "pay": round(h * rate, 2)})
+    return {"rows": rows, "status": status, "total_hours": round(sum(r["hours"] for r in rows), 2),
+            "total_pay": round(sum(r["pay"] for r in rows), 2),
+            "missing_rate": [r["name"] for r in rows if not r["rate"]]}
+
+
+def weekly_pay_totals(location_id, last_week_start, weeks: int = 6) -> list:
+    from datetime import timedelta
+    out = []
+    for i in range(weeks - 1, -1, -1):
+        wk = last_week_start - timedelta(days=7 * i)
+        p = pay_for_week(location_id, wk)
+        out.append({"week": wk, "hours": p["total_hours"], "pay": p["total_pay"], "status": p["status"]})
+    return out
