@@ -4,9 +4,9 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from . import bp, service
 from ..auth.decorators import owner_required
-from ..auth.session import current_user
+from ..auth.session import can_see_pay, current_user
 
-VALID_ROLES = {"owner", "staff"}
+VALID_ROLES = {"owner", "manager", "staff"}
 
 
 def _int_or(value, default=None):
@@ -24,7 +24,17 @@ def _float_or(value, default=0.0):
 
 
 def _role(value: str) -> str:
-    return value if value in VALID_ROLES else "staff"
+    """Owners can give any role; a manager can make staff or managers, not owners."""
+    allowed = VALID_ROLES if can_see_pay(current_user()) else {"manager", "staff"}
+    return value if value in allowed else "staff"
+
+
+def _manager_blocked(emp) -> bool:
+    """Managers don't change the owner's or the admin's account."""
+    if not can_see_pay(current_user()) and emp["role"] in ("owner", "admin"):
+        flash("Only the owner can change the owner's account.", "error")
+        return True
+    return False
 
 
 # ---- Staff -----------------------------------------------------------------
@@ -53,7 +63,7 @@ def staff_create():
             name,
             email,
             _role(request.form.get("role", "staff")),
-            _float_or(request.form.get("hourly_rate")),
+            _float_or(request.form.get("hourly_rate")) if can_see_pay(current_user()) else 0,
             _int_or(request.form.get("max_hours_per_week"), 40),
             _int_or(request.form.get("min_hours_per_week")),
         )
@@ -69,6 +79,8 @@ def staff_edit(employee_id):
     emp = service.get_employee(employee_id)
     if not emp:
         abort(404)
+    if _manager_blocked(emp):
+        return redirect(url_for("people.staff_list"))
     return render_template(
         "people/staff_edit.html", emp=emp, positions=service.list_positions()
     )
@@ -85,15 +97,19 @@ def staff_update(employee_id):
     if not name or not email:
         flash("Name and email are required.", "error")
         return redirect(url_for("people.staff_edit", employee_id=employee_id))
+    if _manager_blocked(emp):
+        return redirect(url_for("people.staff_list"))
     # The admin role is set only in the database; editing the record keeps it.
     role = "admin" if emp["role"] == "admin" else _role(request.form.get("role", "staff"))
+    # Pay is owner-only: a manager's save keeps the current rate.
+    rate = _float_or(request.form.get("hourly_rate")) if can_see_pay(current_user()) else emp["hourly_rate"]
     try:
         service.update_employee(
             employee_id,
             name,
             email,
             role,
-            _float_or(request.form.get("hourly_rate")),
+            rate,
             _int_or(request.form.get("max_hours_per_week"), 40),
             _int_or(request.form.get("min_hours_per_week")),
         )
@@ -119,6 +135,8 @@ def staff_toggle_active(employee_id):
     if emp["role"] == "admin":
         flash("The admin account can't be deactivated here.", "error")
         return redirect(url_for("people.staff_list"))
+    if _manager_blocked(emp):
+        return redirect(url_for("people.staff_list"))
     service.set_active(employee_id, not emp["active"])
     verb = "Reactivated" if not emp["active"] else "Deactivated"
     flash(f"{verb} {emp['name']}.", "info")
@@ -131,7 +149,9 @@ def staff_delete(employee_id):
     emp = service.get_employee(employee_id)
     if not emp:
         abort(404)
-    if emp["role"] == "admin":
+    if _manager_blocked(emp):
+        pass
+    elif emp["role"] == "admin":
         flash("The admin account can't be deleted here.", "error")
     elif str(emp["id"]) == current_user()["employee_id"]:
         flash("You can't delete your own account.", "error")

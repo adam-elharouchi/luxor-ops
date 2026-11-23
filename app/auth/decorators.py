@@ -4,7 +4,7 @@ import functools
 
 from flask import abort, redirect, request, url_for
 
-from .session import OWNER_ROLES, current_user, impersonator
+from .session import OWNER_ROLES, PAY_ROLES, current_user, impersonator
 
 
 def login_required(view):
@@ -24,6 +24,20 @@ def owner_required(view):
         if user is None:
             return redirect(url_for("auth.login", next=request.path))
         if user.get("role") not in OWNER_ROLES:
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def pay_required(view):
+    """Owner or admin: pages that show or change pay. Managers can't open them."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None:
+            return redirect(url_for("auth.login", next=request.path))
+        if user.get("role") not in PAY_ROLES:
             abort(403)
         return view(*args, **kwargs)
 

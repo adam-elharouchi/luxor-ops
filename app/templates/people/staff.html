@@ -21,12 +21,15 @@
       <label class="text-sm">Role
         <select name="role" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
           <option value="staff">staff</option>
-          <option value="owner">owner</option>
+          <option value="manager">manager (runs the cafe, no pay)</option>
+          {% if can_see_pay %}<option value="owner">owner</option>{% endif %}
         </select>
       </label>
+      {% if can_see_pay %}
       <label class="text-sm">Hourly rate
         <input name="hourly_rate" type="number" step="0.25" min="0" value="16.00" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
       </label>
+      {% endif %}
       <label class="text-sm">Max hours / week
         <input name="max_hours_per_week" type="number" min="0" value="25" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
       </label>
@@ -47,7 +50,7 @@
           <th class="py-2 px-4 font-medium">Name</th>
           <th class="font-medium">Positions</th>
           <th class="font-medium">Open/Close</th>
-          <th class="text-right font-medium">Rate</th>
+          {% if can_see_pay %}<th class="text-right font-medium">Rate</th>{% endif %}
           <th class="text-right font-medium">Max h</th>
           <th class="px-4 font-medium text-right">Edit</th>
         </tr>
@@ -57,7 +60,7 @@
         <tr class="border-t border-slate-100 {{ 'opacity-50' if not e.active }}">
           <td class="py-2 px-4">
             <div class="font-medium">{{ e.name }}
-              {% if e.role in ('owner', 'admin') %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ e.role }}</span>{% endif %}
+              {% if e.role in ('owner', 'admin', 'manager') %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ e.role }}</span>{% endif %}
               {% if not e.active %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">inactive</span>{% endif %}
             </div>
             <div class="text-xs text-slate-400">{{ e.email }}</div>
@@ -68,9 +71,10 @@
             {% if e.can_close %}<span class="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
             {% if not e.can_open and not e.can_close %}<span class="text-slate-300">—</span>{% endif %}
           </td>
-          <td class="text-right">{% if e.hourly_rate %}${{ '%.2f'|format(e.hourly_rate) }}{% else %}—{% endif %}</td>
+          {% if can_see_pay %}<td class="text-right">{% if e.hourly_rate %}${{ '%.2f'|format(e.hourly_rate) }}{% else %}—{% endif %}</td>{% endif %}
           <td class="text-right text-slate-600">{{ e.max_hours_per_week }}</td>
           <td class="px-4 text-right whitespace-nowrap">
+            {% if not can_see_pay and e.role in ('owner', 'admin') %}<span class="text-xs text-slate-300">owner only</span>{% else %}
             <a href="{{ url_for('people.staff_edit', employee_id=e.id) }}" class="text-indigo-600 hover:underline">edit</a>
             <form method="post" action="{{ url_for('people.staff_toggle_active', employee_id=e.id) }}" class="inline">
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -82,6 +86,7 @@
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               <button class="ml-2 text-slate-400 hover:text-red-600">delete</button>
             </form>
+            {% endif %}
             {% endif %}
           </td>
         </tr>

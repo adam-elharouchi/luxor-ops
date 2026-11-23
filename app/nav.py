@@ -19,6 +19,8 @@ _TEAM_GROUPS = [
         ("scheduling.offers_review", "Shift offers", None),
         ("availability.dashboard", "Availability & time off", None),
         ("settings.coverage", "Coverage needs", None),
+        ("scheduling.my_shifts", "My shifts", ("manager",)),
+        ("availability.my_availability", "My availability", ("manager",)),
     ]),
     ("Team", [
         ("people.staff_list", "Staff", None),

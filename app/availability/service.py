@@ -216,7 +216,7 @@ def resolve_availability_bulk(employee_ids, dates) -> dict:
 def submission_status(location_id) -> dict:
     week = next_monday()
     staff = db.query(
-        "select id, name from employees where active and role='staff' and location_id=%s::uuid order by name",
+        "select id, name from employees where active and role in ('staff', 'manager') and location_id=%s::uuid order by name",
         (location_id,),
     )
     rows = []

@@ -10,7 +10,12 @@ from .. import db
 
 SESSION_KEY = "user"
 IMPERSONATOR_KEY = "impersonator"   # the admin's own identity while viewing as someone
-OWNER_ROLES = ("owner", "admin")
+OWNER_ROLES = ("owner", "admin", "manager")   # run the cafe
+PAY_ROLES = ("owner", "admin")                 # also see and set pay
+
+
+def can_see_pay(user) -> bool:
+    return bool(user) and user.get("role") in PAY_ROLES
 
 
 def _snapshot(employee: dict) -> dict:

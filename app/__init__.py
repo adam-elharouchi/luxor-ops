@@ -46,8 +46,9 @@ def create_app() -> Flask:
     def inject_globals():
         from . import nav
         user, imp = current_user(), impersonator()
+        from .auth.session import can_see_pay
         return {"current_user": user, "impersonator": imp, "csrf_token": csrf_token,
-                "menu": nav.build(user, imp)}
+                "menu": nav.build(user, imp), "can_see_pay": can_see_pay(user)}
 
     from .auth import bp as auth_bp
     from .availability import bp as availability_bp

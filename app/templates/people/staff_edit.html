@@ -24,13 +24,16 @@
         {% else %}
         <select name="role" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
           <option value="staff" {{ 'selected' if emp.role == 'staff' }}>staff</option>
-          <option value="owner" {{ 'selected' if emp.role == 'owner' }}>owner</option>
+          <option value="manager" {{ 'selected' if emp.role == 'manager' }}>manager (runs the cafe, no pay)</option>
+          {% if can_see_pay %}<option value="owner" {{ 'selected' if emp.role == 'owner' }}>owner</option>{% endif %}
         </select>
         {% endif %}
       </label>
+      {% if can_see_pay %}
       <label class="text-sm">Hourly rate
         <input name="hourly_rate" type="number" step="0.25" min="0" value="{{ '%.2f'|format(emp.hourly_rate) }}" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
       </label>
+      {% endif %}
       <label class="text-sm">Max hours / week
         <input name="max_hours_per_week" type="number" min="0" value="{{ emp.max_hours_per_week }}" class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
       </label>

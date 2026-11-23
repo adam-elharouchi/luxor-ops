@@ -55,7 +55,7 @@ def _one(sql, params=()):
 
 
 def _owner_metrics(loc):
-    staff = _one("select count(*) as n from employees where active and role='staff' and location_id=%s::uuid", (loc,)).get("n", 0)
+    staff = _one("select count(*) as n from employees where active and role in ('staff', 'manager') and location_id=%s::uuid", (loc,)).get("n", 0)
     positions = _one("select count(*) as n from positions where location_id=%s::uuid", (loc,)).get("n", 0)
     reorder = _one(
         "select count(*) as n from ingredients i "
@@ -73,7 +73,7 @@ def _owner_metrics(loc):
 @login_required
 def index():
     user = current_user()
-    if user["role"] in ("owner", "admin"):
+    if user["role"] in ("owner", "admin", "manager"):
         return render_template("index.html", m=_owner_metrics(people.default_location_id()))
     profile = people.get_employee(user["employee_id"]) or {}
     profile = {k: v for k, v in profile.items() if k != "hourly_rate"}  # pay is owner-only

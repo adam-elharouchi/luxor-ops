@@ -52,7 +52,7 @@ def build_engine_input(location_id, week_start: date, locked=None) -> E.EngineIn
         select e.id, e.name, e.max_hours_per_week, e.min_hours_per_week,
                coalesce(q.can_open, false) as can_open, coalesce(q.can_close, false) as can_close
         from employees e left join qualifications q on q.employee_id = e.id
-        where e.active and e.role='staff' and e.location_id=%s::uuid
+        where e.active and e.role in ('staff', 'manager') and e.location_id=%s::uuid
         order by e.name
         """,
         (location_id,),
@@ -274,7 +274,7 @@ def list_shifts(schedule_id):
 
 def schedulable_employees(location_id):
     return db.query(
-        "select id, name from employees where active and role='staff' and location_id=%s::uuid order by name",
+        "select id, name from employees where active and role in ('staff', 'manager') and location_id=%s::uuid order by name",
         (location_id,),
     )
 
