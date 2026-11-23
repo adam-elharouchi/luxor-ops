@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from datetime import datetime, timedelta, timezone
+
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
 from . import bp, service
 from ..auth.decorators import login_required, owner_required
@@ -170,8 +172,11 @@ def recipe_delete(menu_item_id, recipe_id):
 @bp.route("/inventory/count")
 @login_required
 def count():
-    return render_template("inventory/count.html",
-                           groups=service.ingredients_by_area(default_location_id()))
+    loc = default_location_id()
+    recorded = request.args.get("recorded", type=int)
+    groups = service.ingredients_by_area(loc)
+    low = [i["name"] for g in groups for i in g["ingredients"] if i["status"] in ("reorder", "low")] if recorded else []
+    return render_template("inventory/count.html", groups=groups, recorded=recorded, low=low)
 
 
 @bp.route("/inventory/count", methods=["POST"])
@@ -179,7 +184,65 @@ def count():
 def count_submit():
     n = service.record_counts(request.form, current_user()["employee_id"])
     flash(f"Recorded {n} count(s)." if n else "No counts entered.", "info")
+    low = [i["name"] for i in service.list_ingredients(default_location_id()) if i["status"] in ("reorder", "low")]
+    if n and low and current_user()["role"] in ("owner", "admin", "manager"):
+        flash(f"{len(low)} item(s) now need reordering: {', '.join(low[:5])}{'…' if len(low) > 5 else ''}. See Reorder.", "info")
     return redirect(url_for("inventory.count"))
+
+
+@bp.route("/inventory/count/sync", methods=["POST"])
+@login_required
+def count_sync():
+    """Counts a phone saved while it had no signal, sent once it's back online."""
+    data = request.get_json(silent=True) or {}
+    when = None
+    try:
+        when = datetime.fromisoformat(str(data.get("counted_at", "")).replace("Z", "+00:00"))
+        now = datetime.now(timezone.utc)
+        if when.tzinfo is None or when > now or when < now - timedelta(days=7):
+            when = None                     # a phone clock that's off: use the time it arrives
+    except ValueError:
+        when = None
+    n = service.record_count_list(data.get("counts"), current_user()["employee_id"], when)
+    return jsonify(recorded=n)
+
+
+@bp.route("/inventory/count/photo", methods=["POST"])
+@login_required
+def count_photo():
+    from ..ai import client as ai_client, shelf
+    f = request.files.get("photo")
+    if not ai_client.is_configured():
+        return jsonify(error="Counting from photos needs the AI key set up."), 503
+    if not f or not (f.mimetype or "").startswith("image/"):
+        return jsonify(error="Take or choose a photo first."), 400
+    image = f.read(8 * 1024 * 1024 + 1)
+    if len(image) > 8 * 1024 * 1024:
+        return jsonify(error="That photo is too large."), 400
+    ingredients = service.list_ingredients(default_location_id())
+    result = shelf.estimate(image, f.mimetype, ingredients, current_user()["employee_id"])
+    if result is None:
+        return jsonify(error="Couldn't read that photo just now. Try again, or count by hand."), 502
+    return jsonify(result)
+
+
+@bp.route("/inventory/barcode/<code>")
+@login_required
+def barcode_lookup(code):
+    ing = service.find_by_barcode(default_location_id(), code)
+    if not ing:
+        return jsonify(found=False, can_link=current_user()["role"] in ("owner", "admin", "manager")), 404
+    return jsonify(found=True, ingredient_id=str(ing["id"]), name=ing["name"], unit=ing["unit"])
+
+
+@bp.route("/inventory/barcode", methods=["POST"])
+@owner_required
+def barcode_link():
+    data = request.get_json(silent=True) or {}
+    if not data.get("ingredient_id") or not service.clean_barcode(data.get("barcode")):
+        return jsonify(error="Pick an item and scan its barcode."), 400
+    service.set_barcode(data["ingredient_id"], data["barcode"])
+    return jsonify(ok=True)
 
 
 @bp.route("/inventory/delivery")

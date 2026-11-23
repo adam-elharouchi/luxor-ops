@@ -1,13 +1,18 @@
-// Luxor Ops service worker. Keeps the app shell (styles, logo, icons) on the
-// phone so it opens fast, and shows a friendly page when there's no signal.
-// Signed-in pages are never stored: they always come from the server.
-const VERSION = "luxor-ops-v1";
+// Luxor Ops service worker.
+// - Keeps the app shell (styles, logo, icons, scripts) on the phone so it opens fast.
+// - Keeps the stock-count page available with no signal; counts made offline are
+//   queued by the page itself and sent when the phone is back online.
+// - Every other signed-in page always comes from the server and is never stored.
+const VERSION = "luxor-ops-v2";
 const SHELL = [
   "/offline",
   "/static/img/luxor-logo.png",
   "/static/icons/icon-192.png",
   "/static/icons/apple-touch-icon.png",
+  "/static/js/count.js",
 ];
+const OFFLINE_PAGES = ["/inventory/count"];          // usable with no signal
+const CDN_HOSTS = ["cdn.tailwindcss.com", "unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -21,22 +26,46 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function cacheFirst(req) {
+  return caches.match(req).then((hit) => {
+    const fresh = fetch(req).then((res) => {
+      if (res.ok || res.type === "opaque") {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(req, copy));
+      }
+      return res;
+    });
+    return hit || fresh;
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+
+  if (url.origin !== self.location.origin) {
+    if (CDN_HOSTS.includes(url.hostname)) event.respondWith(cacheFirst(req));
+    return;
+  }
 
   if (req.mode === "navigate") {
+    if (OFFLINE_PAGES.includes(url.pathname)) {
+      // Fresh when online (and remember it); the saved copy when offline.
+      event.respondWith(
+        fetch(req).then((res) => {
+          if (res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(url.pathname, copy));
+          }
+          return res;
+        }).catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/offline")))
+      );
+      return;
+    }
     event.respondWith(fetch(req).catch(() => caches.match("/offline")));
     return;
   }
-  if (url.pathname.startsWith("/static/")) {
-    event.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }))
-    );
-  }
+
+  if (url.pathname.startsWith("/static/")) event.respondWith(cacheFirst(req));
 });

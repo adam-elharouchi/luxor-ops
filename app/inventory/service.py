@@ -163,13 +163,13 @@ def update_ingredient(ingredient_id, form):
     db.execute(
         """
         update ingredients set name=%s, unit=%s, unit_cost=%s, par_level=%s, reorder_point=%s,
-            supplier=%s, storage_area=%s
+            supplier=%s, storage_area=%s, barcode=%s
         where id=%s::uuid
         """,
         ((form.get("name") or "").strip(), form.get("unit", "each"), _num(form.get("unit_cost")),
          _num(form.get("par_level")), _num(form.get("reorder_point")),
          (form.get("supplier") or "").strip() or None, (form.get("storage_area") or "").strip() or None,
-         ingredient_id))
+         clean_barcode(form.get("barcode")), ingredient_id))
 
 
 # ---- recipes ---------------------------------------------------------------
@@ -280,3 +280,43 @@ def update_menu_item(menu_item_id, form) -> None:
 def delete_menu_item(menu_item_id) -> None:
     """Removes the item and its recipe. Past sales stay in the sales history."""
     db.execute("delete from menu_items where id=%s::uuid", (menu_item_id,))
+
+
+# ---- counting from the phone: offline sync, barcodes -------------------------
+
+def clean_barcode(value) -> Optional[str]:
+    code = "".join(ch for ch in str(value or "") if ch.isalnum())[:64]
+    return code or None
+
+
+def find_by_barcode(location_id, code):
+    code = clean_barcode(code)
+    if not code:
+        return None
+    rows = db.query("select id, name, unit from ingredients where location_id=%s::uuid and barcode=%s",
+                    (location_id, code))
+    return rows[0] if rows else None
+
+
+def set_barcode(ingredient_id, code) -> None:
+    """Link a barcode to one ingredient (and unlink it from any other)."""
+    code = clean_barcode(code)
+    db.execute("update ingredients set barcode=null where barcode=%s and id <> %s::uuid", (code, ingredient_id))
+    db.execute("update ingredients set barcode=%s where id=%s::uuid", (code, ingredient_id))
+
+
+def record_count_list(items, counted_by, counted_at=None) -> int:
+    """Counts sent from a phone, possibly made earlier while offline."""
+    n = 0
+    for it in items or []:
+        if not isinstance(it, dict) or not it.get("ingredient_id"):
+            continue
+        qty = it.get("qty")
+        if qty in (None, ""):
+            continue
+        db.execute(
+            "insert into stock_counts (ingredient_id, counted_qty, counted_by, counted_at) "
+            "values (%s::uuid, %s, %s::uuid, coalesce(%s, now()))",
+            (str(it["ingredient_id"]), _num(qty), counted_by, counted_at))
+        n += 1
+    return n

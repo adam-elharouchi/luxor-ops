@@ -1,0 +1,207 @@
+// Stock count on the phone: works offline, scans barcodes, reads shelf photos.
+(function () {
+  var app = document.getElementById("count-app");
+  if (!app) return;
+  var CSRF = app.dataset.csrf, QUEUE_KEY = "luxor.pendingCounts";
+  var form = document.getElementById("count-form");
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".count-row"));
+
+  // ---- offline queue ---------------------------------------------------------
+  function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch (e) { return []; } }
+  function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (e) {} }
+
+  function showPending() {
+    var q = readQueue(), box = document.getElementById("pending");
+    var n = q.reduce(function (a, b) { return a + b.counts.length; }, 0);
+    if (!n) { box.classList.add("hidden"); return; }
+    box.textContent = n + " count" + (n === 1 ? "" : "s") + " saved on this phone, waiting for signal. They'll send by themselves.";
+    box.classList.remove("hidden");
+  }
+
+  function send(batch) {
+    return fetch(app.dataset.syncUrl, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify(batch)
+    }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+
+  function flush() {
+    var q = readQueue();
+    if (!q.length || !navigator.onLine) { showPending(); return Promise.resolve(0); }
+    var total = 0;
+    return q.reduce(function (p, batch) {
+      return p.then(function () {
+        return send(batch).then(function (res) {
+          total += res.recorded || 0;
+          writeQueue(readQueue().filter(function (b) { return b.id !== batch.id; }));
+        });
+      });
+    }, Promise.resolve()).catch(function () {}).then(function () { showPending(); return total; });
+  }
+
+  function collect() {
+    return rows.map(function (r) {
+      var v = r.querySelector("input").value.trim();
+      return v === "" ? null : { ingredient_id: r.dataset.id, qty: v };
+    }).filter(Boolean);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var counts = collect();
+    if (!counts.length) { alert("Enter at least one count."); return; }
+    var batch = { id: Date.now() + "-" + Math.random().toString(36).slice(2), counted_at: new Date().toISOString(), counts: counts };
+    var btn = form.querySelector("button");
+    btn.disabled = true; btn.textContent = "Saving…";
+    var done = function (sent) {
+      if (sent) { window.location.href = app.dataset.doneUrl + "?recorded=" + counts.length; return; }
+      writeQueue(readQueue().concat([batch]));
+      form.reset(); clearPhotoMarks(); showPending();
+      btn.disabled = false; btn.textContent = "Submit counts";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    if (!navigator.onLine) { done(false); return; }
+    send(batch).then(function () { done(true); }, function () { done(false); });
+  });
+
+  window.addEventListener("online", flush);
+  flush();
+
+  // ---- jump to an item ------------------------------------------------------
+  function focusRow(row, note) {
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    row.classList.add("ring-2", "ring-gold", "bg-indigo-50");
+    setTimeout(function () { row.classList.remove("ring-2", "ring-gold", "bg-indigo-50"); }, 2500);
+    var input = row.querySelector("input");
+    setTimeout(function () { input.focus(); }, 350);
+  }
+
+  // ---- barcode scanner -------------------------------------------------------
+  var sheet = document.getElementById("scan-sheet"), msg = document.getElementById("scan-msg");
+  var linkBox = document.getElementById("scan-link"), scanner = null, lastCode = null;
+
+  function loadLib() {
+    if (window.Html5Qrcode) return Promise.resolve();
+    return new Promise(function (ok, fail) {
+      var s = document.createElement("script");
+      s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+      s.onload = ok; s.onerror = function () { fail(new Error("scanner")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function stopScanner() {
+    if (!scanner) return;
+    var s = scanner; scanner = null;
+    try {
+      Promise.resolve(s.stop()).catch(function () {}).then(function () { try { s.clear(); } catch (e) {} });
+    } catch (e) { try { s.clear(); } catch (e2) {} }   // it never started (no camera)
+  }
+  function closeSheet() { stopScanner(); sheet.classList.add("hidden"); }
+
+  function handleCode(code) {
+    code = String(code).replace(/[^0-9A-Za-z]/g, "");
+    if (!code) return;
+    lastCode = code;
+    var row = rows.filter(function (r) { return r.dataset.barcode === code; })[0];
+    if (row) { closeSheet(); focusRow(row); return; }
+    stopScanner();
+    if (app.dataset.canLink) {
+      msg.textContent = "Barcode " + code + " isn't linked to an item yet. Pick the item once and it's remembered.";
+      linkBox.classList.remove("hidden");
+    } else {
+      msg.textContent = "Barcode " + code + " isn't linked to an item yet. Ask the owner or a manager to link it; for now, find the item in the list.";
+    }
+  }
+
+  document.getElementById("scan-btn").addEventListener("click", function () {
+    sheet.classList.remove("hidden"); linkBox.classList.add("hidden");
+    msg.textContent = "Starting the camera…";
+    loadLib().then(function () {
+      var F = window.Html5QrcodeSupportedFormats;
+      scanner = new window.Html5Qrcode("scan-video", {
+        formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false
+      });
+      return scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 140 } },
+        function (text) { handleCode(text); }, function () {});
+    }).then(function () {
+      msg.textContent = "Point the camera at the barcode on the package.";
+    }).catch(function () {
+      if (scanner) { try { scanner.clear(); } catch (e) {} scanner = null; }
+      msg.textContent = "The camera couldn't start (allow camera access, or you're offline). You can type the number below.";
+    });
+  });
+  document.getElementById("scan-close").addEventListener("click", closeSheet);
+  sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
+  document.getElementById("scan-manual").addEventListener("submit", function (e) {
+    e.preventDefault(); handleCode(document.getElementById("scan-manual-code").value);
+  });
+  document.getElementById("scan-link-save").addEventListener("click", function () {
+    var id = document.getElementById("scan-link-select").value, btn = this;
+    btn.disabled = true;
+    fetch(app.dataset.linkUrl, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({ ingredient_id: id, barcode: lastCode })
+    }).then(function (r) {
+      if (!r.ok) throw new Error();
+      rows.forEach(function (r) { if (r.dataset.barcode === lastCode) r.dataset.barcode = ""; });
+      var row = rows.filter(function (r) { return r.dataset.id === id; })[0];
+      row.dataset.barcode = lastCode; closeSheet(); focusRow(row);
+    }).catch(function () { msg.textContent = "Couldn't save the link (no signal?). Try again."; })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // ---- count from a photo ----------------------------------------------------
+  var photoStatus = document.getElementById("photo-status");
+  function clearPhotoMarks() {
+    rows.forEach(function (r) { var n = r.querySelector(".photo-note"); n.classList.add("hidden"); n.textContent = ""; });
+  }
+  function shrink(file) {
+    // Phone photos are large; send a smaller JPEG (faster, and plenty to read a shelf).
+    return new Promise(function (ok) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { ok(b || file); }, "image/jpeg", 0.82);
+      };
+      img.onerror = function () { ok(file); };
+      img.src = url;
+    });
+  }
+  document.getElementById("photo-input").addEventListener("change", function () {
+    var file = this.files && this.files[0]; this.value = "";
+    if (!file) return;
+    if (!navigator.onLine) { photoStatus.textContent = "Reading photos needs signal. Count by hand for now; it'll still save offline."; photoStatus.classList.remove("hidden"); return; }
+    photoStatus.textContent = "Reading the photo… (a few seconds)"; photoStatus.classList.remove("hidden");
+    shrink(file).then(function (blob) {
+      var fd = new FormData(); fd.append("photo", blob, "shelf.jpg");
+      return fetch(app.dataset.photoUrl, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": CSRF }, body: fd });
+    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "error"); return d; }); })
+      .then(function (d) {
+        clearPhotoMarks();
+        d.items.forEach(function (it) {
+          var row = rows.filter(function (r) { return r.dataset.id === it.ingredient_id; })[0];
+          if (!row) return;
+          row.querySelector("input").value = it.qty;
+          var n = row.querySelector(".photo-note");
+          n.textContent = "From photo (" + it.confidence + " confidence)" + (it.note ? ": " + it.note : "") + ". Check it.";
+          n.classList.remove("hidden");
+        });
+        var text = d.items.length
+          ? "Filled in " + d.items.length + " item" + (d.items.length === 1 ? "" : "s") + " from the photo. Check each number, fix anything that's off, then Submit."
+          : "Couldn't recognise any items from your list in that photo. Try closer, with labels facing the camera.";
+        if (d.unrecognised && d.unrecognised.length) text += " Also saw, not on your list: " + d.unrecognised.join(", ") + ".";
+        photoStatus.textContent = text;
+        if (d.items.length) {
+          var first = rows.filter(function (r) { return r.dataset.id === d.items[0].ingredient_id; })[0];
+          if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }).catch(function (e) { photoStatus.textContent = e.message && e.message !== "error" ? e.message : "Couldn't read that photo. Try again, or count by hand."; });
+  });
+})();

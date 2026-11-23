@@ -1,31 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Count · Luxor Ops{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto space-y-4">
+{% set can_link = current_user.role in ('owner', 'admin', 'manager') %}
+<div class="max-w-lg mx-auto space-y-4" id="count-app"
+     data-csrf="{{ csrf_token() }}" data-can-link="{{ 'yes' if can_link else '' }}"
+     data-sync-url="{{ url_for('inventory.count_sync') }}" data-photo-url="{{ url_for('inventory.count_photo') }}"
+     data-link-url="{{ url_for('inventory.barcode_link') }}" data-done-url="{{ url_for('inventory.count') }}">
   <div class="flex items-center justify-between">
     <h1>Stock count</h1>
     <a href="{{ url_for('inventory.delivery') }}" class="text-sm text-indigo-600 hover:underline">Log a delivery &rarr;</a>
   </div>
-  <p class="text-sm text-slate-500">Enter what's on hand. Leave blank to skip. Current estimate is shown as a hint.</p>
 
-  <form method="post" action="{{ url_for('inventory.count_submit') }}" class="space-y-5">
+  {% if recorded %}
+  <div class="rounded-lg border border-slate-200 border-l-4 border-l-gold bg-white px-4 py-2.5 text-sm" role="status">
+    Recorded {{ recorded }} count{{ 's' if recorded != 1 }}.
+    {% if low and can_link %}<span class="block text-slate-600 mt-0.5">{{ low|length }} item{{ 's' if low|length != 1 }} now need reordering: {{ low[:5]|join(', ') }}{{ '…' if low|length > 5 }}. <a class="text-indigo-700 underline" href="{{ url_for('inventory.reorder') }}">Reorder list</a></span>{% endif %}
+  </div>
+  {% endif %}
+
+  <div id="pending" class="hidden rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800" role="status"></div>
+
+  <div class="grid grid-cols-2 gap-2">
+    <button type="button" id="scan-btn" class="card flex items-center justify-center gap-2 py-3 text-sm font-medium text-slate-800 hover:border-gold/60">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
+      Scan barcode
+    </button>
+    <label class="card flex items-center justify-center gap-2 py-3 text-sm font-medium text-slate-800 hover:border-gold/60 cursor-pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Count from photo
+      <input type="file" id="photo-input" accept="image/*" capture="environment" class="hidden">
+    </label>
+  </div>
+  <div id="photo-status" class="hidden rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm"></div>
+
+  <p class="text-sm text-slate-500">Enter what's on hand; leave blank to skip. The grey number is the current estimate. Works without signal too: counts are saved on your phone and sent when you're back online.</p>
+
+  <form method="post" action="{{ url_for('inventory.count_submit') }}" id="count-form" class="space-y-5">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% for g in groups %}
     <div class="rounded-lg border border-slate-200 bg-white p-4">
       <h2 class="font-semibold text-sm mb-2">{{ g.area }}</h2>
-      <div class="space-y-2">
+      <div class="space-y-1">
         {% for i in g.ingredients %}
-        <div class="flex items-center justify-between gap-3">
-          <label for="count_{{ i.id }}" class="text-sm flex-1">{{ i.name }} <span class="text-xs text-slate-400">{{ i.unit }}</span></label>
-          <input id="count_{{ i.id }}" name="count_{{ i.id }}" type="number" step="0.1" inputmode="decimal"
-                 placeholder="{{ i.estimated_stock if i.estimated_stock is not none else '' }}"
-                 class="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-right">
+        <div class="count-row rounded-md px-1 py-1" data-id="{{ i.id }}" data-name="{{ i.name }}" data-barcode="{{ i.barcode or '' }}">
+          <div class="flex items-center justify-between gap-3">
+            <label for="count_{{ i.id }}" class="text-sm flex-1">{{ i.name }} <span class="text-xs text-slate-400">{{ i.unit }}</span></label>
+            <input id="count_{{ i.id }}" name="count_{{ i.id }}" type="number" step="0.1" min="0" inputmode="decimal"
+                   placeholder="{{ i.estimated_stock if i.estimated_stock is not none else '' }}"
+                   class="w-28 rounded-md border border-slate-300 px-2 py-2 text-right text-base">
+          </div>
+          <div class="photo-note hidden text-[11px] text-indigo-700 text-right mt-0.5"></div>
         </div>
         {% endfor %}
       </div>
     </div>
     {% endfor %}
-    <button class="w-full rounded-md bg-indigo-600 text-white text-sm font-medium py-2.5 hover:bg-indigo-700">Submit counts</button>
+    <button class="w-full btn-gold py-3 text-base">Submit counts</button>
   </form>
 </div>
+
+{# Barcode scanner #}
+<div id="scan-sheet" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Scan a barcode">
+  <div class="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-4 space-y-3" style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))">
+    <div class="flex items-center justify-between">
+      <h2 class="font-display text-lg">Scan a barcode</h2>
+      <button type="button" id="scan-close" class="p-2 text-slate-500" aria-label="Close">✕</button>
+    </div>
+    <div id="scan-video" class="w-full overflow-hidden rounded-lg bg-black aspect-[4/3]"></div>
+    <div id="scan-msg" class="text-sm text-slate-600">Point the camera at the barcode on the package.</div>
+    <div id="scan-link" class="hidden space-y-2">
+      <label class="block text-sm">Which item is this?
+        <select id="scan-link-select" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 bg-white">
+          {% for g in groups %}{% for i in g.ingredients %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}{% endfor %}
+        </select>
+      </label>
+      <button type="button" id="scan-link-save" class="btn-gold w-full">Link this barcode</button>
+    </div>
+    <form id="scan-manual" class="flex gap-2">
+      <input id="scan-manual-code" inputmode="numeric" placeholder="Or type the barcode number" class="flex-1 rounded-md border border-slate-300 px-2 py-2 text-base">
+      <button class="rounded-md border border-slate-300 px-3 text-sm">Find</button>
+    </form>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/count.js') }}"></script>
 {% endblock %}
