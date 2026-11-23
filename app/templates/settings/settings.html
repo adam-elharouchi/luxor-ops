@@ -161,24 +161,52 @@
         </tbody>
       </table>
     </div>
-    <form method="post" action="{{ url_for('settings.coverage_create') }}" class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end text-sm">
+    <form id="coverage-form" method="post" action="{{ url_for('settings.coverage_create') }}" class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end text-sm">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <label>Day
-        <select name="day_of_week" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 bg-white">
-          {% for d in range(7) %}<option value="{{ d }}">{{ days[d] }}</option>{% endfor %}
+      <fieldset class="col-span-2 sm:col-span-4">
+        <legend class="mb-1">Days</legend>
+        <div class="flex flex-wrap gap-1.5">
+          {% for d in range(7) %}
+          <label class="cursor-pointer">
+            <input type="checkbox" name="days" value="{{ d }}" class="peer sr-only">
+            <span class="inline-block rounded-md border border-slate-300 px-3 py-1.5 peer-checked:bg-indigo-600 peer-checked:border-indigo-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400">{{ days[d][:3] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mt-1.5 flex flex-wrap gap-x-3 text-xs">
+          <button type="button" data-days="0,1,2,3,4" class="text-indigo-600 hover:underline">Weekdays</button>
+          <button type="button" data-days="5,6" class="text-indigo-600 hover:underline">Weekend</button>
+          <button type="button" data-days="0,1,2,3,4,5,6" class="text-indigo-600 hover:underline">Every day</button>
+          <button type="button" data-days="" class="text-slate-500 hover:underline">Clear</button>
+        </div>
+      </fieldset>
+      <label class="col-span-2 sm:col-span-4">Who it's for
+        <select name="area" required class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 bg-white">
+          {% for value, label, ids in areas %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
         </select>
-      </label>
-      <label>Position
-        <select name="position_id" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 bg-white">
-          {% for p in positions %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
-        </select>
+        <span class="block text-xs text-slate-500 mt-1">"Both" adds the same numbers for the cafe and for the kitchen.</span>
       </label>
       <label>Start<input type="time" name="start_time" required class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
       <label>End<input type="time" name="end_time" required class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
       <label>Min<input type="number" name="min_staff" value="1" min="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
       <label>Ideal<input type="number" name="ideal_staff" value="2" min="0" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5"></label>
-      <div class="col-span-2 sm:col-span-6"><button class="rounded-md bg-indigo-600 text-white font-medium px-4 py-2 hover:bg-indigo-700">Add</button></div>
+      <div class="col-span-2 sm:col-span-4"><button class="rounded-md bg-indigo-600 text-white font-medium px-4 py-2 hover:bg-indigo-700">Add</button></div>
     </form>
+    <script>
+      (function () {
+        var f = document.getElementById("coverage-form");
+        var boxes = f.querySelectorAll('input[name="days"]');
+        f.querySelectorAll("button[data-days]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            var pick = b.dataset.days ? b.dataset.days.split(",") : [];
+            boxes.forEach(function (x) { x.checked = pick.indexOf(x.value) !== -1; });
+          });
+        });
+        f.addEventListener("submit", function (e) {
+          if (!f.querySelector('input[name="days"]:checked')) { e.preventDefault(); alert("Tick at least one day."); }
+        });
+      })();
+    </script>
   </div>
 </div>
 {% endblock %}

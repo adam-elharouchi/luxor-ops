@@ -20,6 +20,7 @@ def settings_home():
         special_days=service.list_special_days(loc),
         coverage=service.list_coverage(loc),
         positions=list_positions(),
+        areas=service.coverage_areas(list_positions()),
     )
 
 
@@ -72,8 +73,10 @@ def coverage():
 @bp.route("/coverage", methods=["POST"])
 @owner_required
 def coverage_create():
-    service.create_coverage(default_location_id(), request.form)
-    flash("Coverage requirement added.", "info")
+    try:
+        flash(service.create_coverage(default_location_id(), request.form, list_positions()), "info")
+    except ValueError as e:
+        flash(str(e), "error")
     return redirect(url_for("settings.settings_home") + "#coverage")
 
 

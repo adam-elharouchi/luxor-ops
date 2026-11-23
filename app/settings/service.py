@@ -196,17 +196,72 @@ def list_coverage(location_id) -> list:
     )
 
 
-def create_coverage(location_id, form) -> None:
-    db.execute(
-        """
-        insert into coverage_requirements
-            (location_id, day_of_week, start_time, end_time, position_id, min_staff, ideal_staff)
-        values (%s::uuid, %s, %s, %s, %s::uuid, %s, %s)
-        """,
-        (location_id, _int(form.get("day_of_week")), _time(form.get("start_time")),
-         _time(form.get("end_time")), form.get("position_id"),
-         _int(form.get("min_staff"), 1), _int(form.get("ideal_staff"), 1)),
-    )
+KITCHEN_WORDS = ("kitchen", "cook", "prep", "line")
+CAFE_WORDS = ("barista", "cafe", "café", "front", "counter", "cashier", "foh")
+
+
+def coverage_areas(positions) -> list:
+    """The choices for "who is this for": Cafe only, Kitchen only, Both, then any
+    other position on its own. Each choice is (value, label, [position ids])."""
+    kitchen, cafe, other = [], [], []
+    for p in positions:
+        name = (p["name"] or "").lower()
+        if any(w in name for w in KITCHEN_WORDS):
+            kitchen.append(p)
+        elif any(w in name for w in CAFE_WORDS):
+            cafe.append(p)
+        else:
+            other.append(p)
+    ids = lambda ps: [str(p["id"]) for p in ps]
+    names = lambda ps: ", ".join(p["name"] for p in ps)
+    out = []
+    if cafe:
+        out.append(("cafe", f"Cafe only ({names(cafe)})", ids(cafe)))
+    if kitchen:
+        out.append(("kitchen", f"Kitchen only ({names(kitchen)})", ids(kitchen)))
+    if cafe and kitchen:
+        out.append(("both", "Both cafe and kitchen", ids(cafe) + ids(kitchen)))
+    for p in other:
+        out.append((f"pos:{p['id']}", p["name"], [str(p["id"])]))
+    return out
+
+
+def create_coverage(location_id, form, positions) -> str:
+    """Add the same rule for every day ticked and every position in the chosen
+    area. Returns a message for the owner."""
+    days = sorted({d for d in (_int(x) for x in form.getlist("days")) if d is not None and 0 <= d <= 6})
+    if not days and form.get("day_of_week") not in (None, ""):
+        days = [_int(form.get("day_of_week"))]
+    if not days:
+        raise ValueError("Tick at least one day.")
+    start, end = _time(form.get("start_time")), _time(form.get("end_time"))
+    if not start or not end or end <= start:
+        raise ValueError("The end time has to be after the start time.")
+    area = form.get("area")
+    if area:
+        match = [a for a in coverage_areas(positions) if a[0] == area]
+        if not match:
+            raise ValueError("Pick who this is for.")
+        position_ids = match[0][2]
+    elif form.get("position_id"):
+        position_ids = [form.get("position_id")]
+    else:
+        raise ValueError("Pick who this is for.")
+    mn = max(0, _int(form.get("min_staff"), 1))
+    ideal = max(mn, _int(form.get("ideal_staff"), mn))
+    with db.get_conn() as conn:
+        with conn.cursor() as cur:
+            for d in days:
+                for pid in position_ids:
+                    cur.execute(
+                        """
+                        insert into coverage_requirements
+                            (location_id, day_of_week, start_time, end_time, position_id, min_staff, ideal_staff)
+                        values (%s::uuid, %s, %s, %s, %s::uuid, %s, %s)
+                        """,
+                        (location_id, d, start, end, pid, mn, ideal))
+    n = len(days) * len(position_ids)
+    return f"Added {n} coverage rule{'s' if n != 1 else ''} ({len(days)} day{'s' if len(days) != 1 else ''})."
 
 
 def delete_coverage(coverage_id) -> None:

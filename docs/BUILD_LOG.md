@@ -321,3 +321,9 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - The Availability page is gone. The Staff page now shows how many people have submitted availability for next week (and the deadline), a Submitted / Not submitted badge on each person, and the pending time-off requests with Approve / Deny. The old /availability link goes to the Staff page.
 - Positions and Coverage are now sections of Settings (Settings#positions, Settings#coverage). The old /positions and /coverage links go there, and adding or removing one returns there too.
 - Menu: Team holds Staff & availability, Pay (owner only) and Settings; the separate Availability, Coverage and Positions entries are gone.
+
+## Step 8: coverage rules for several days, cafe or kitchen
+
+- The Coverage form in Settings now has day buttons (tick any; shortcuts for Weekdays, Weekend, Every day) instead of one day at a time.
+- "Who it's for": Cafe only (Barista), Kitchen only (Kitchen Staff), or Both. Both adds the same numbers for the cafe and for the kitchen, because the schedule builder fills coverage per position. Other positions (Manager) can still be picked on their own.
+- One Add saves a rule for every day and position chosen, and says how many it added. Missing days or an end time before the start are refused with a message.
