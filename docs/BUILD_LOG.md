@@ -327,3 +327,11 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - The Coverage form in Settings now has day buttons (tick any; shortcuts for Weekdays, Weekend, Every day) instead of one day at a time.
 - "Who it's for": Cafe only (Barista), Kitchen only (Kitchen Staff), or Both. Both adds the same numbers for the cafe and for the kitchen, because the schedule builder fills coverage per position. Other positions (Manager) can still be picked on their own.
 - One Add saves a rule for every day and position chosen, and says how many it added. Missing days or an end time before the start are refused with a message.
+
+## Step 9: barcode scanning that works on iPhone, and adding items from a scan
+
+- Why it failed: iPhone Safari has no built-in barcode reader, so the app's fallback reader was decoding a small box in a low-resolution video, which curved can barcodes rarely survive. No item had a barcode linked yet, and there was no Coke item to link to.
+- Live scanner: high-resolution camera with continuous focus, scans most of the frame, short "hold it steady" tips, and after 8 seconds points to the photo option.
+- New "Take a photo of the barcode instead": the still photo is decoded on the phone; if the bars still can't be read, the AI reads the printed digits, and the answer is used only if the barcode's check digit adds up (a guess is rejected).
+- One code per product: the 12-digit UPC and the 13/14-digit EAN/GTIN spellings of the same can (extra leading zeros) match. Tested: a generated Coke can code (049000028911), clean and blurred/tilted, decodes; the reader reports it as 0049000028911, which now matches.
+- Unlinked scan: anyone counting can add it as a new item right in the scan sheet (name, counted in, kept in). It appears in the count list straight away with the barcode linked; counts already typed stay. A name already on the list gets the barcode instead of a duplicate. Managers and the owner can still link it to an existing item.

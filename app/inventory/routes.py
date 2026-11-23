@@ -235,6 +235,41 @@ def barcode_lookup(code):
     return jsonify(found=True, ingredient_id=str(ing["id"]), name=ing["name"], unit=ing["unit"])
 
 
+@bp.route("/inventory/barcode/photo", methods=["POST"])
+@login_required
+def barcode_photo():
+    """Backup for the live scanner: read the barcode number from a photo."""
+    from ..ai import barcode as ai_barcode, client as ai_client
+    f = request.files.get("photo")
+    if not ai_client.is_configured():
+        return jsonify(error="Couldn't read the barcode. Type the number under the bars instead."), 503
+    if not f or not (f.mimetype or "").startswith("image/"):
+        return jsonify(error="Take a photo of the barcode first."), 400
+    image = f.read(8 * 1024 * 1024 + 1)
+    if len(image) > 8 * 1024 * 1024:
+        return jsonify(error="That photo is too large."), 400
+    code = ai_barcode.read(image, f.mimetype, current_user()["employee_id"])
+    if not code:
+        return jsonify(error="Couldn't read the barcode in that photo. Get closer so the bars fill the "
+                             "picture, avoid glare, or type the number under the bars."), 422
+    return jsonify(code=service.clean_barcode(code))
+
+
+@bp.route("/inventory/barcode/new", methods=["POST"])
+@login_required
+def barcode_new_item():
+    """Anyone counting can add a scanned item that isn't on the list yet."""
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    code = service.clean_barcode(data.get("barcode"))
+    if not name or not code:
+        return jsonify(error="Give the item a name."), 400
+    unit = data.get("unit") if data.get("unit") in UNITS else "each"
+    item = service.add_scanned_item(default_location_id(), name, unit, data.get("storage_area"), code)
+    return jsonify(id=str(item["id"]), name=item["name"], unit=item["unit"],
+                   storage_area=item["storage_area"] or "Other", existed=item["existed"], barcode=code)
+
+
 @bp.route("/inventory/barcode", methods=["POST"])
 @owner_required
 def barcode_link():

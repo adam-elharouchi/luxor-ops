@@ -79,7 +79,14 @@
 
   // ---- barcode scanner -------------------------------------------------------
   var sheet = document.getElementById("scan-sheet"), msg = document.getElementById("scan-msg");
-  var linkBox = document.getElementById("scan-link"), scanner = null, lastCode = null;
+  var linkBox = document.getElementById("scan-link"), scanner = null, lastCode = null, hintTimer = null;
+
+  // Same rule as the server: a 13/14-digit EAN/GTIN with leading zeros is the 12-digit UPC.
+  function canon(code) {
+    code = String(code || "").replace(/[^0-9A-Za-z]/g, "");
+    if (/^\d+$/.test(code)) while (code.length > 12 && code.charAt(0) === "0") code = code.slice(1);
+    return code;
+  }
 
   function loadLib() {
     if (window.Html5Qrcode) return Promise.resolve();
@@ -92,6 +99,8 @@
   }
 
   function stopScanner() {
+    clearTimeout(hintTimer);
+    document.getElementById("scan-video").classList.add("hidden");   // no empty black box once the camera is off
     if (!scanner) return;
     var s = scanner; scanner = null;
     try {
@@ -101,44 +110,134 @@
   function closeSheet() { stopScanner(); sheet.classList.add("hidden"); }
 
   function handleCode(code) {
-    code = String(code).replace(/[^0-9A-Za-z]/g, "");
+    code = canon(code);
     if (!code) return;
     lastCode = code;
-    var row = rows.filter(function (r) { return r.dataset.barcode === code; })[0];
+    if (navigator.vibrate) navigator.vibrate(60);
+    var row = rows.filter(function (r) { return canon(r.dataset.barcode) === code; })[0];
     if (row) { closeSheet(); focusRow(row); return; }
     stopScanner();
-    if (app.dataset.canLink) {
-      msg.textContent = "Barcode " + code + " isn't linked to an item yet. Pick the item once and it's remembered.";
-      linkBox.classList.remove("hidden");
-    } else {
-      msg.textContent = "Barcode " + code + " isn't linked to an item yet. Ask the owner or a manager to link it; for now, find the item in the list.";
-    }
+    msg.textContent = "";
+    var lead = document.createElement("strong"); lead.textContent = "Read barcode " + code + ". ";
+    msg.appendChild(lead);
+    msg.appendChild(document.createTextNode(app.dataset.canLink
+      ? "It isn't linked to an item yet. Add it below, or pick the item it already is; it's remembered from then on."
+      : "It isn't on the count list yet. Add it below and it's remembered from then on."));
+    linkBox.classList.remove("hidden");
+    document.getElementById("scan-new-name").value = "";
   }
+
+  // A row in the count list for an item added from a scan, in its area's box.
+  function addRow(item) {
+    var group = document.querySelector('.count-group[data-area="' + item.storage_area.replace(/"/g, '\\"') + '"]');
+    if (!group) {
+      group = document.createElement("div");
+      group.className = "count-group rounded-lg border border-slate-200 bg-white p-4"; group.dataset.area = item.storage_area;
+      var h = document.createElement("h2"); h.className = "font-semibold text-sm mb-2"; h.textContent = item.storage_area;
+      var list = document.createElement("div"); list.className = "count-rows space-y-1";
+      group.appendChild(h); group.appendChild(list);
+      form.insertBefore(group, form.querySelector(".count-group") || form.querySelector("button"));
+    }
+    var row = document.createElement("div");
+    row.className = "count-row rounded-md px-1 py-1";
+    row.dataset.id = item.id; row.dataset.name = item.name; row.dataset.barcode = item.barcode;
+    row.innerHTML = '<div class="flex items-center justify-between gap-3"><label class="text-sm flex-1"><span></span> ' +
+      '<span class="text-xs text-slate-400"></span> <span class="text-[11px] text-green-700">new</span></label>' +
+      '<input type="number" step="0.1" min="0" inputmode="decimal" class="w-28 rounded-md border border-slate-300 px-2 py-2 text-right text-base"></div>' +
+      '<div class="photo-note hidden text-[11px] text-indigo-700 text-right mt-0.5"></div>';
+    var spans = row.querySelectorAll("label span");
+    spans[0].textContent = item.name; spans[1].textContent = item.unit;
+    var input = row.querySelector("input"); input.id = "count_" + item.id; input.name = "count_" + item.id;
+    row.querySelector("label").htmlFor = input.id;
+    group.querySelector(".count-rows").insertBefore(row, group.querySelector(".count-rows").firstChild);
+    rows.push(row);
+    return row;
+  }
+
+  document.getElementById("scan-new").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = this.querySelector("button"), name = document.getElementById("scan-new-name").value.trim();
+    if (!name) return;
+    if (!navigator.onLine) { msg.textContent = "Adding an item needs signal. Count it later, or find it in the list."; return; }
+    btn.disabled = true;
+    fetch(app.dataset.newItemUrl, {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+      body: JSON.stringify({ name: name, unit: document.getElementById("scan-new-unit").value,
+                             storage_area: document.getElementById("scan-new-area").value, barcode: lastCode })
+    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ""); return d; }); })
+      .then(function (item) {
+        var row = rows.filter(function (r) { return r.dataset.id === item.id; })[0];
+        if (row) row.dataset.barcode = item.barcode; else row = addRow(item);
+        closeSheet(); focusRow(row);
+      }).catch(function (err) { msg.textContent = err.message || "Couldn't add it (no signal?). Try again."; })
+      .then(function () { btn.disabled = false; });
+  });
 
   document.getElementById("scan-btn").addEventListener("click", function () {
     sheet.classList.remove("hidden"); linkBox.classList.add("hidden");
+    document.getElementById("scan-video").classList.remove("hidden");
     msg.textContent = "Starting the camera…";
     loadLib().then(function () {
-      var F = window.Html5QrcodeSupportedFormats;
-      scanner = new window.Html5Qrcode("scan-video", {
-        formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE],
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false
-      });
-      return scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 260, height: 140 } },
-        function (text) { handleCode(text); }, function () {});
+      scanner = new window.Html5Qrcode("scan-video", { formatsToSupport: formats(),
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
+      // A sharp, wide picture: phones default to a small, soft video that 1-D barcodes
+      // (especially on curved cans) don't decode from. Scan most of the frame, not a small box.
+      return scanner.start({ facingMode: "environment" }, {
+        fps: 15,
+        qrbox: function (w, h) { return { width: Math.floor(w * 0.92), height: Math.floor(h * 0.6) }; },
+        videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 },
+                            advanced: [{ focusMode: "continuous" }] }
+      }, function (text) { handleCode(text); }, function () {});
     }).then(function () {
-      msg.textContent = "Point the camera at the barcode on the package.";
+      msg.textContent = "Hold the barcode flat and steady, about a hand's width away. On a can, turn it so the bars run straight across.";
+      hintTimer = setTimeout(function () {
+        if (scanner) msg.textContent = "Not reading? Tap “Take a photo of the barcode instead” below, or type the number under the bars.";
+      }, 8000);
     }).catch(function () {
       if (scanner) { try { scanner.clear(); } catch (e) {} scanner = null; }
-      msg.textContent = "The camera couldn't start (allow camera access, or you're offline). You can type the number below.";
+      document.getElementById("scan-video").classList.add("hidden");
+      msg.textContent = "The camera couldn't start here (allow camera access). Take a photo of the barcode instead, or type the number below.";
     });
   });
+  function formats() {
+    var F = window.Html5QrcodeSupportedFormats;
+    return [F.UPC_A, F.EAN_13, F.UPC_E, F.EAN_8, F.CODE_128, F.CODE_39, F.QR_CODE];
+  }
+
+  // Backup: a still photo is far sharper than the live video. Decode it on the
+  // phone first; if the bars still can't be read, the server reads the printed digits.
+  // Free the camera before the phone's own camera opens for the photo.
+  document.getElementById("scan-photo").addEventListener("click", function () { stopScanner(); });
+  document.getElementById("scan-photo-input").addEventListener("change", function () {
+    var file = this.files && this.files[0]; this.value = "";
+    if (!file) return;
+    stopScanner(); linkBox.classList.add("hidden");
+    msg.textContent = "Reading the barcode in your photo…";
+    loadLib().then(function () {
+      var reader = new window.Html5Qrcode("scan-file", { formatsToSupport: formats(), verbose: false });
+      return reader.scanFileV2(file, false).then(function (res) {
+        try { reader.clear(); } catch (e) {}
+        return res.decodedText;
+      }, function (err) { try { reader.clear(); } catch (e) {} throw err; });
+    }).catch(function () {
+      if (!navigator.onLine) throw new Error("Couldn't read the bars, and reading the digits needs signal. Type the number under the bars instead.");
+      return shrink(file).then(function (blob) {
+        var fd = new FormData(); fd.append("photo", blob, "barcode.jpg");
+        return fetch(app.dataset.barcodePhotoUrl, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": CSRF }, body: fd });
+      }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ""); return d.code; }); });
+    }).then(handleCode, function (e) {
+      msg.textContent = (e && e.message) || "Couldn't read the barcode in that photo. Get closer, avoid glare, or type the number under the bars.";
+    });
+  });
+
   document.getElementById("scan-close").addEventListener("click", closeSheet);
   sheet.addEventListener("click", function (e) { if (e.target === sheet) closeSheet(); });
   document.getElementById("scan-manual").addEventListener("submit", function (e) {
     e.preventDefault(); handleCode(document.getElementById("scan-manual-code").value);
   });
-  document.getElementById("scan-link-save").addEventListener("click", function () {
+  var linkSave = document.getElementById("scan-link-save");
+  if (linkSave) linkSave.addEventListener("click", function () {
     var id = document.getElementById("scan-link-select").value, btn = this;
     btn.disabled = true;
     fetch(app.dataset.linkUrl, {
@@ -147,7 +246,7 @@
       body: JSON.stringify({ ingredient_id: id, barcode: lastCode })
     }).then(function (r) {
       if (!r.ok) throw new Error();
-      rows.forEach(function (r) { if (r.dataset.barcode === lastCode) r.dataset.barcode = ""; });
+      rows.forEach(function (r) { if (canon(r.dataset.barcode) === lastCode) r.dataset.barcode = ""; });
       var row = rows.filter(function (r) { return r.dataset.id === id; })[0];
       row.dataset.barcode = lastCode; closeSheet(); focusRow(row);
     }).catch(function () { msg.textContent = "Couldn't save the link (no signal?). Try again."; })

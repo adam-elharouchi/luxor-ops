@@ -72,7 +72,7 @@ def test_barcodes_link_for_managers_and_look_up_for_everyone(client, app, world)
     assert _json(client, "/inventory/barcode", {"ingredient_id": str(world["oat"]), "barcode": "0012345678905"}, csrf_m).status_code == 200
     found = staff.get("/inventory/barcode/0012345678905").get_json()
     assert found["found"] and found["name"] == "Temp Count Oat Milk"
-    assert 'data-barcode="0012345678905"' in staff.get("/inventory/count").get_data(as_text=True)
+    assert 'data-barcode="012345678905"' in staff.get("/inventory/count").get_data(as_text=True)
 
 
 def test_shelf_photo_fills_suggestions(client, app, world, monkeypatch):
@@ -100,3 +100,65 @@ def test_photo_rejects_non_images(client, app, world):
     r = client.post("/inventory/count/photo", headers={"X-CSRFToken": csrf},
                     data={"photo": (io.BytesIO(b"hello"), "notes.txt", "text/plain")}, content_type="multipart/form-data")
     assert r.status_code == 400
+
+
+COKE_UPC = "049000028911"       # a 12 oz Coca-Cola can
+
+
+def test_upc_and_ean_spellings_of_one_can_match(client, app, world):
+    csrf = sign_in(client, app, world["manager"])
+    assert _json(client, "/inventory/barcode", {"ingredient_id": str(world["oat"]), "barcode": "0" + COKE_UPC}, csrf).status_code == 200
+    for spelling in (COKE_UPC, "0" + COKE_UPC, "00" + COKE_UPC):      # UPC-A, EAN-13, GTIN-14
+        assert client.get(f"/inventory/barcode/{spelling}").get_json()["name"] == "Temp Count Oat Milk"
+
+
+def test_check_digit():
+    from app.ai import barcode
+    assert barcode.gtin_ok(COKE_UPC) and barcode.gtin_ok("0" + COKE_UPC) and barcode.gtin_ok("96385074")
+    assert not barcode.gtin_ok("049000028912") and not barcode.gtin_ok("12345")
+
+
+def _barcode_photo(client, app, world, monkeypatch, reply):
+    app.config.update(GEMINI_API_KEY="test-key")
+    monkeypatch.setattr(ai_client, "_complete_image", lambda s, u, img, mime, m: reply)
+    monkeypatch.setattr(ai_client, "_log", lambda *a, **k: None)
+    csrf = sign_in(client, app, world["staff"])
+    return client.post("/inventory/barcode/photo", headers={"X-CSRFToken": csrf},
+                       data={"photo": (io.BytesIO(b"\xff\xd8fakejpeg"), "can.jpg", "image/jpeg")},
+                       content_type="multipart/form-data")
+
+
+def test_barcode_photo_reads_the_digits(client, app, world, monkeypatch):
+    r = _barcode_photo(client, app, world, monkeypatch, '{"code": "0 49000 02891 1"}')
+    assert r.status_code == 200 and r.get_json() == {"code": COKE_UPC}
+
+
+def test_barcode_photo_throws_away_a_misread(client, app, world, monkeypatch):
+    r = _barcode_photo(client, app, world, monkeypatch, '{"code": "049000028912"}')   # wrong check digit
+    assert r.status_code == 422 and "type the number" in r.get_json()["error"]
+    r = _barcode_photo(client, app, world, monkeypatch, '{"code": null}')
+    assert r.status_code == 422
+
+
+def test_anyone_counting_can_add_a_scanned_item(client, app, world):
+    csrf = sign_in(client, app, world["staff"])
+    page = client.get("/inventory/count").get_data(as_text=True)
+    assert 'id="scan-new"' in page and 'id="scan-link-select"' not in page     # staff add; only managers relink
+    r = _json(client, "/inventory/barcode/new", {"name": "Temp Count Coke Can", "unit": "each",
+                                                 "storage_area": "Fridge", "barcode": "0" + COKE_UPC}, csrf)
+    d = r.get_json()
+    assert r.status_code == 200 and d["name"] == "Temp Count Coke Can" and not d["existed"]
+    assert d["barcode"] == COKE_UPC and d["storage_area"] == "Fridge"
+    assert client.get(f"/inventory/barcode/{COKE_UPC}").get_json()["name"] == "Temp Count Coke Can"
+    # scanning it again and "adding" returns the same item instead of a duplicate
+    again = _json(client, "/inventory/barcode/new", {"name": "Something", "barcode": COKE_UPC}, csrf).get_json()
+    assert again["id"] == d["id"] and again["existed"]
+
+
+def test_adding_a_name_already_on_the_list_links_it(client, app, world):
+    csrf = sign_in(client, app, world["staff"])
+    d = _json(client, "/inventory/barcode/new", {"name": "temp count oat milk", "barcode": "96385074"}, csrf).get_json()
+    assert d["id"] == str(world["oat"]) and d["existed"]
+    with app.app_context():
+        assert db.query("select barcode from ingredients where id=%s::uuid", (world["oat"],))[0]["barcode"] == "96385074"
+    assert _json(client, "/inventory/barcode/new", {"name": "", "barcode": "96385074"}, csrf).status_code == 400

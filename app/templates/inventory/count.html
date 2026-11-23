@@ -5,7 +5,8 @@
 <div class="max-w-lg mx-auto space-y-4" id="count-app"
      data-csrf="{{ csrf_token() }}" data-can-link="{{ 'yes' if can_link else '' }}"
      data-sync-url="{{ url_for('inventory.count_sync') }}" data-photo-url="{{ url_for('inventory.count_photo') }}"
-     data-link-url="{{ url_for('inventory.barcode_link') }}" data-done-url="{{ url_for('inventory.count') }}">
+     data-link-url="{{ url_for('inventory.barcode_link') }}" data-done-url="{{ url_for('inventory.count') }}"
+     data-barcode-photo-url="{{ url_for('inventory.barcode_photo') }}" data-new-item-url="{{ url_for('inventory.barcode_new_item') }}">
   <div class="flex items-center justify-between">
     <h1>Stock count</h1>
     <a href="{{ url_for('inventory.delivery') }}" class="text-sm text-indigo-600 hover:underline">Log a delivery &rarr;</a>
@@ -38,9 +39,9 @@
   <form method="post" action="{{ url_for('inventory.count_submit') }}" id="count-form" class="space-y-5">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     {% for g in groups %}
-    <div class="rounded-lg border border-slate-200 bg-white p-4">
+    <div class="count-group rounded-lg border border-slate-200 bg-white p-4" data-area="{{ g.area }}">
       <h2 class="font-semibold text-sm mb-2">{{ g.area }}</h2>
-      <div class="space-y-1">
+      <div class="count-rows space-y-1">
         {% for i in g.ingredients %}
         <div class="count-row rounded-md px-1 py-1" data-id="{{ i.id }}" data-name="{{ i.name }}" data-barcode="{{ i.barcode or '' }}">
           <div class="flex items-center justify-between gap-3">
@@ -67,14 +68,40 @@
       <button type="button" id="scan-close" class="p-2 text-slate-500" aria-label="Close">✕</button>
     </div>
     <div id="scan-video" class="w-full overflow-hidden rounded-lg bg-black aspect-[4/3]"></div>
-    <div id="scan-msg" class="text-sm text-slate-600">Point the camera at the barcode on the package.</div>
-    <div id="scan-link" class="hidden space-y-2">
-      <label class="block text-sm">Which item is this?
-        <select id="scan-link-select" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 bg-white">
-          {% for g in groups %}{% for i in g.ingredients %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}{% endfor %}
-        </select>
-      </label>
-      <button type="button" id="scan-link-save" class="btn-gold w-full">Link this barcode</button>
+    <div id="scan-file" class="hidden"></div>
+    <div id="scan-msg" class="text-sm text-slate-600" role="status">Point the camera at the barcode on the package.</div>
+    <label id="scan-photo" class="flex items-center justify-center gap-2 rounded-md border border-slate-300 py-2.5 text-sm font-medium cursor-pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Take a photo of the barcode instead
+      <input type="file" id="scan-photo-input" accept="image/*" capture="environment" class="hidden">
+    </label>
+    <div id="scan-link" class="hidden space-y-3">
+      <form id="scan-new" class="space-y-2 rounded-lg border border-slate-200 p-3">
+        <div class="text-sm font-medium">Not on the list? Add it</div>
+        <input id="scan-new-name" required maxlength="80" placeholder="Name, e.g. Coke 12 oz can" class="w-full rounded-md border border-slate-300 px-2 py-2 text-base">
+        <div class="grid grid-cols-2 gap-2">
+          <label class="text-xs text-slate-500">Counted in
+            <select id="scan-new-unit" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 bg-white text-base text-slate-900">
+              <option value="each">each</option><option value="oz">oz</option><option value="g">g</option>
+            </select>
+          </label>
+          <label class="text-xs text-slate-500">Kept in
+            <input id="scan-new-area" list="scan-areas" maxlength="60" placeholder="e.g. Fridge" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 text-base text-slate-900">
+          </label>
+        </div>
+        <datalist id="scan-areas">{% for g in groups %}{% if g.area != 'Other' %}<option value="{{ g.area }}">{% endif %}{% endfor %}</datalist>
+        <button class="btn-gold w-full">Add item and count it</button>
+      </form>
+      {% if can_link %}
+      <div class="space-y-2">
+        <label class="block text-sm">Or it's already on the list as
+          <select id="scan-link-select" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 bg-white">
+            {% for g in groups %}{% for i in g.ingredients %}<option value="{{ i.id }}">{{ i.name }}</option>{% endfor %}{% endfor %}
+          </select>
+        </label>
+        <button type="button" id="scan-link-save" class="w-full rounded-md border border-slate-300 py-2 text-sm font-medium">Link this barcode to it</button>
+      </div>
+      {% endif %}
     </div>
     <form id="scan-manual" class="flex gap-2">
       <input id="scan-manual-code" inputmode="numeric" placeholder="Or type the barcode number" class="flex-1 rounded-md border border-slate-300 px-2 py-2 text-base">
@@ -82,5 +109,5 @@
     </form>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/count.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='js/count.js') }}?v=7"></script>
 {% endblock %}

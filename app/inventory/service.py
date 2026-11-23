@@ -285,7 +285,12 @@ def delete_menu_item(menu_item_id) -> None:
 # ---- counting from the phone: offline sync, barcodes -------------------------
 
 def clean_barcode(value) -> Optional[str]:
+    """One spelling per product. Phones report the same can as a 12-digit UPC
+    or a 13/14-digit EAN/GTIN with extra leading zeros; keep the 12-digit form."""
     code = "".join(ch for ch in str(value or "") if ch.isalnum())[:64]
+    if code.isdigit():
+        while len(code) > 12 and code.startswith("0"):
+            code = code[1:]
     return code or None
 
 
@@ -303,6 +308,29 @@ def set_barcode(ingredient_id, code) -> None:
     code = clean_barcode(code)
     db.execute("update ingredients set barcode=null where barcode=%s and id <> %s::uuid", (code, ingredient_id))
     db.execute("update ingredients set barcode=%s where id=%s::uuid", (code, ingredient_id))
+
+
+def add_scanned_item(location_id, name, unit, storage_area, code) -> dict:
+    """From the count screen: a scanned barcode that isn't linked yet. If an item
+    with this name already exists, link the barcode to it; otherwise add the item
+    with the barcode. Returns the item and whether it already existed."""
+    code = clean_barcode(code)
+    name = (name or "").strip()[:80]
+    area = (storage_area or "").strip()[:60] or None
+    linked = find_by_barcode(location_id, code)
+    if linked:
+        item = db.query("select id, name, unit, storage_area from ingredients where id=%s::uuid", (linked["id"],))[0]
+        return dict(item, existed=True)
+    same = db.query("select id, name, unit, storage_area from ingredients "
+                    "where location_id=%s::uuid and lower(name)=lower(%s)", (location_id, name))
+    if same:
+        set_barcode(same[0]["id"], code)
+        return dict(same[0], existed=True)
+    rows = db.execute(
+        "insert into ingredients (location_id, name, unit, unit_cost, par_level, reorder_point, storage_area, barcode) "
+        "values (%s::uuid, %s, %s, 0, 0, 0, %s, %s) returning id, name, unit, storage_area",
+        (location_id, name, unit, area, code))
+    return dict(rows[0], existed=False)
 
 
 def record_count_list(items, counted_by, counted_at=None) -> int:
