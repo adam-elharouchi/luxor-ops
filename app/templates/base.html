@@ -197,6 +197,23 @@
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
     }
+    // Coming back to the app after a while (a home-screen app has no reload
+    // button): load the page fresh so it shows the latest schedule and the
+    // latest version of Luxor Ops. Skipped if something has been typed on the
+    // page, so nobody loses a half-filled form.
+    (function () {
+      var STALE_MS = 10 * 60 * 1000, hiddenAt = null, edited = false;
+      document.addEventListener("input", function () { edited = true; }, true);
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+        if (hiddenAt && Date.now() - hiddenAt > STALE_MS && !edited) window.location.reload();
+        hiddenAt = null;
+      });
+      window.addEventListener("pageshow", function (e) {
+        // Restored from the back/forward cache: the page may be old.
+        if (e.persisted && !edited) window.location.reload();
+      });
+    })();
     // Destructive actions: a form with data-confirm asks before it submits.
     document.addEventListener("submit", function (e) {
       var msg = e.target.getAttribute && e.target.getAttribute("data-confirm");

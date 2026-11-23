@@ -296,3 +296,7 @@ The quietest-day suggestion now compares orders per open hour, not per day. Sund
 ## Step 1e: email and password sign-in
 
 Sign-in was email links only: type your email, open the email, tap the link. That's fine on a laptop and clumsy at the counter, and an app installed on the home screen keeps its sign-in apart from the phone's mail app. Now people create an account with name, email and password, sign in with email and password, or tap Continue with Google. Email links remain only for "Forgot password", which also lets a Google user add a password. Passwords are stored as salted hashes, never in plain text. Ten wrong tries for one email pause sign-in for that email for 15 minutes. A wrong password and an unknown email get the same message, so the form doesn't reveal who has an account. The "Prototype" tag is gone from the header.
+
+## Step 3b: the installed app refreshes itself
+
+On the simulator iPhone, the home-screen app kept showing an old page after an update, because an installed web app has no reload button and iOS resumes it where it was. Now any page that comes back after more than 10 minutes away reloads itself, so staff see the latest schedule and the latest version of the app. It skips the reload if something has been typed on the page, so a half-filled availability form is never lost.
