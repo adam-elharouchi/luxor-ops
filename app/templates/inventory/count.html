@@ -68,12 +68,11 @@
       <button type="button" id="scan-close" class="p-2 text-slate-500" aria-label="Close">✕</button>
     </div>
     <div id="scan-video" class="w-full overflow-hidden rounded-lg bg-black aspect-[4/3]"></div>
-    <div id="scan-file" class="hidden"></div>
     <div id="scan-msg" class="text-sm text-slate-600" role="status">Point the camera at the barcode on the package.</div>
     <label id="scan-photo" class="flex items-center justify-center gap-2 rounded-md border border-slate-300 py-2.5 text-sm font-medium cursor-pointer">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       Take a photo of the barcode instead
-      <input type="file" id="scan-photo-input" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="scan-photo-input" accept="image/*" class="hidden">
     </label>
     <div id="scan-link" class="hidden space-y-3">
       <form id="scan-new" class="space-y-2 rounded-lg border border-slate-200 p-3">
@@ -109,5 +108,5 @@
     </form>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/count.js') }}?v=7"></script>
+<script src="{{ url_for('static', filename='js/count.js') }}?v=8"></script>
 {% endblock %}

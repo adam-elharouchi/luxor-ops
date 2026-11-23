@@ -3,7 +3,7 @@
 // - Keeps the stock-count page available with no signal; counts made offline are
 //   queued by the page itself and sent when the phone is back online.
 // - Every other signed-in page always comes from the server and is never stored.
-const VERSION = "luxor-ops-v3";
+const VERSION = "luxor-ops-v4";
 const SHELL = [
   "/offline",
   "/static/img/luxor-logo.png",
@@ -12,7 +12,8 @@ const SHELL = [
   "/static/js/count.js",
 ];
 const OFFLINE_PAGES = ["/inventory/count"];          // usable with no signal
-const CDN_HOSTS = ["cdn.tailwindcss.com", "unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com"];
+const CDN_HOSTS = ["cdn.tailwindcss.com", "unpkg.com", "cdn.jsdelivr.net", "fastly.jsdelivr.net",
+                   "fonts.googleapis.com", "fonts.gstatic.com"];       // jsdelivr: the barcode reader and its wasm
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -335,3 +335,11 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - New "Take a photo of the barcode instead": the still photo is decoded on the phone; if the bars still can't be read, the AI reads the printed digits, and the answer is used only if the barcode's check digit adds up (a guess is rejected).
 - One code per product: the 12-digit UPC and the 13/14-digit EAN/GTIN spellings of the same can (extra leading zeros) match. Tested: a generated Coke can code (049000028911), clean and blurred/tilted, decodes; the reader reports it as 0049000028911, which now matches.
 - Unlinked scan: anyone counting can add it as a new item right in the scan sheet (name, counted in, kept in). It appears in the count list straight away with the barcode linked; counts already typed stay. A name already on the list gets the barcode instead of a duplicate. Managers and the owner can still link it to an existing item.
+
+## Step 10: the Diet Coke can, and an XCTest for scanning on iPhone
+
+- What went wrong: the AI read the can's barcode correctly (04965802, four times), but that is a short 8-digit UPC-E, and the check-digit test treated it as an EAN-8, so the right answer was thrown away. The live scanner's JavaScript reader was also weak on small UPC-E codes.
+- UPC-E codes are now written out as their 12-digit UPC-A (04965802 → 049000006582) on the phone and the server, and checked after that.
+- New reader: zxing-cpp through barcode-detector@3.2.3 (the phone's own reader where it has one, e.g. Android Chrome). Used for the live camera (high resolution, continuous focus, slight zoom so the camera can focus) and for photos (full resolution). html5-qrcode removed. The service worker caches the reader for offline use.
+- The barcode photo button now lets you take a photo or pick one from the library (it used to force the camera).
+- ios-tests/: an Xcode UI test (XCTest) that drives Safari on the iPhone Simulator: count page → Scan barcode → photo of the barcode → picks a generated Diet Coke UPC-E photo → expects "Read barcode 049000006582". Run with ios-tests/run.sh (Safari on the Simulator must be signed in to the site). Passed; the photo was decoded on the phone, without the AI. The live camera can't be tested on the Simulator (no camera).

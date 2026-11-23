@@ -284,11 +284,41 @@ def delete_menu_item(menu_item_id) -> None:
 
 # ---- counting from the phone: offline sync, barcodes -------------------------
 
+def gtin_ok(code: str) -> bool:
+    """True if this UPC-A/EAN/GTIN's last digit is the right check digit."""
+    if not code.isdigit() or len(code) not in (8, 12, 13, 14):
+        return False
+    body, check = code[:-1], int(code[-1])
+    total = sum(int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(reversed(body)))
+    return (10 - total % 10) % 10 == check
+
+
+def expand_upce(code: str) -> Optional[str]:
+    """The short 8-digit UPC-E on small packages (a Diet Coke can is 04965802)
+    written out as its full 12-digit UPC-A (049000006582)."""
+    if len(code) != 8 or not code.isdigit() or code[0] not in "01":
+        return None
+    ns, d, chk = code[0], code[1:7], code[7]
+    last = d[5]
+    if last in "012":
+        body = d[0] + d[1] + last + "0000" + d[2] + d[3] + d[4]
+    elif last == "3":
+        body = d[0] + d[1] + d[2] + "00000" + d[3] + d[4]
+    elif last == "4":
+        body = d[0] + d[1] + d[2] + d[3] + "00000" + d[4]
+    else:
+        body = d[0] + d[1] + d[2] + d[3] + d[4] + "0000" + last
+    full = ns + body + chk
+    return full if gtin_ok(full) else None
+
+
 def clean_barcode(value) -> Optional[str]:
-    """One spelling per product. Phones report the same can as a 12-digit UPC
-    or a 13/14-digit EAN/GTIN with extra leading zeros; keep the 12-digit form."""
+    """One spelling per product. The same can can come back as an 8-digit UPC-E,
+    a 12-digit UPC-A, or a 13/14-digit EAN/GTIN with extra leading zeros; keep
+    the 12-digit UPC-A form. (Same rule as canon() in count.js.)"""
     code = "".join(ch for ch in str(value or "") if ch.isalnum())[:64]
     if code.isdigit():
+        code = expand_upce(code) or code
         while len(code) > 12 and code.startswith("0"):
             code = code[1:]
     return code or None

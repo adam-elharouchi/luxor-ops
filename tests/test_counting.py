@@ -162,3 +162,20 @@ def test_adding_a_name_already_on_the_list_links_it(client, app, world):
     with app.app_context():
         assert db.query("select barcode from ingredients where id=%s::uuid", (world["oat"],))[0]["barcode"] == "96385074"
     assert _json(client, "/inventory/barcode/new", {"name": "", "barcode": "96385074"}, csrf).status_code == 400
+
+
+DIET_COKE_UPCE, DIET_COKE_UPCA = "04965802", "049000006582"     # the short code on a Diet Coke 12 oz can
+
+
+def test_short_upce_codes_are_written_out_in_full():
+    from app.inventory.service import clean_barcode, expand_upce
+    assert expand_upce(DIET_COKE_UPCE) == DIET_COKE_UPCA
+    assert clean_barcode(DIET_COKE_UPCE) == DIET_COKE_UPCA == clean_barcode("0" + DIET_COKE_UPCA)
+    assert expand_upce("04965803") is None                  # bad check digit: left alone
+    assert clean_barcode("96385074") == "96385074"          # an EAN-8 stays as it is
+
+
+def test_barcode_photo_accepts_a_upce_reading(client, app, world, monkeypatch):
+    # The real failure: the AI read 04965802 correctly and the old check threw it away.
+    r = _barcode_photo(client, app, world, monkeypatch, '{"code": "04965802"}')
+    assert r.status_code == 200 and r.get_json() == {"code": DIET_COKE_UPCA}

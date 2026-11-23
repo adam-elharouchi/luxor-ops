@@ -79,33 +79,96 @@
 
   // ---- barcode scanner -------------------------------------------------------
   var sheet = document.getElementById("scan-sheet"), msg = document.getElementById("scan-msg");
-  var linkBox = document.getElementById("scan-link"), scanner = null, lastCode = null, hintTimer = null;
+  var linkBox = document.getElementById("scan-link"), lastCode = null, hintTimer = null;
 
-  // Same rule as the server: a 13/14-digit EAN/GTIN with leading zeros is the 12-digit UPC.
+  // Same rule as the server (clean_barcode): one spelling per product. A short
+  // 8-digit UPC-E (small cans) is written out as its 12-digit UPC-A, and a 13/14-digit
+  // EAN/GTIN with extra leading zeros becomes the 12-digit UPC-A too.
+  function gtinOk(c) {
+    if (!/^\d+$/.test(c) || [8, 12, 13, 14].indexOf(c.length) === -1) return false;
+    var t = 0, body = c.slice(0, -1);
+    for (var i = 0; i < body.length; i++) t += +body.charAt(body.length - 1 - i) * (i % 2 === 0 ? 3 : 1);
+    return (10 - t % 10) % 10 === +c.charAt(c.length - 1);
+  }
+  function expandUpce(c) {
+    if (!/^[01]\d{7}$/.test(c)) return null;
+    var ns = c[0], d = c.slice(1, 7), chk = c[7], last = d[5], body;
+    if ("012".indexOf(last) !== -1) body = d[0] + d[1] + last + "0000" + d[2] + d[3] + d[4];
+    else if (last === "3") body = d.slice(0, 3) + "00000" + d[3] + d[4];
+    else if (last === "4") body = d.slice(0, 4) + "00000" + d[4];
+    else body = d.slice(0, 5) + "0000" + last;
+    var full = ns + body + chk;
+    return gtinOk(full) ? full : null;
+  }
   function canon(code) {
     code = String(code || "").replace(/[^0-9A-Za-z]/g, "");
-    if (/^\d+$/.test(code)) while (code.length > 12 && code.charAt(0) === "0") code = code.slice(1);
+    if (/^\d+$/.test(code)) {
+      code = expandUpce(code) || code;
+      while (code.length > 12 && code.charAt(0) === "0") code = code.slice(1);
+    }
     return code;
   }
 
-  function loadLib() {
-    if (window.Html5Qrcode) return Promise.resolve();
-    return new Promise(function (ok, fail) {
-      var s = document.createElement("script");
-      s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
-      s.onload = ok; s.onerror = function () { fail(new Error("scanner")); };
-      document.head.appendChild(s);
-    });
+  // ---- the barcode reader ------------------------------------------------------
+  // The phone's own reader where it has one (Android Chrome); everywhere else,
+  // iPhones included, zxing-cpp (via the barcode-detector package). It reads short
+  // UPC-E codes, small or curved barcodes and full-size photos far better than the
+  // JavaScript reader used before.
+  var LIB = "https://cdn.jsdelivr.net/npm/barcode-detector@3.2.3/pure/+esm";
+  var WANT = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "code_39", "qr_code"];
+  var detectorP = null, stream = null, video = null, loopTimer = null, busy = false;
+
+  function getDetector() {
+    if (detectorP) return detectorP;
+    detectorP = Promise.resolve("BarcodeDetector" in window ? window.BarcodeDetector.getSupportedFormats() : [])
+      .catch(function () { return []; })
+      .then(function (have) {
+        if (have.indexOf("upc_a") !== -1 && have.indexOf("upc_e") !== -1) {
+          return new window.BarcodeDetector({ formats: WANT.filter(function (f) { return have.indexOf(f) !== -1; }) });
+        }
+        return import(LIB).then(function (m) { return new m.BarcodeDetector({ formats: WANT }); });
+      });
+    detectorP.catch(function () { detectorP = null; });       // e.g. offline: try again next time
+    return detectorP;
+  }
+
+  function startCamera() {
+    return navigator.mediaDevices.getUserMedia({ audio: false, video: {
+      facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 },
+      advanced: [{ focusMode: "continuous" }] } })
+      .then(function (s) {
+        stream = s;
+        video = document.createElement("video");
+        video.setAttribute("playsinline", ""); video.muted = true; video.autoplay = true;
+        video.className = "w-full h-full object-cover"; video.srcObject = s;
+        var box = document.getElementById("scan-video"); box.innerHTML = ""; box.appendChild(video);
+        // A little zoom lets you hold the phone further back, where its camera can focus.
+        try {
+          var track = s.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+          if (caps.zoom && caps.zoom.max >= 1.8) track.applyConstraints({ advanced: [{ zoom: 1.8 }] }).catch(function () {});
+        } catch (e) {}
+        return video.play();
+      });
+  }
+
+  function scanLoop(det) {
+    if (!stream) return;
+    if (!busy && video && video.readyState >= 2) {
+      busy = true;
+      det.detect(video).then(function (found) {
+        busy = false;
+        if (found.length && stream) handleCode(found[0].rawValue);
+      }, function () { busy = false; });
+    }
+    loopTimer = setTimeout(function () { scanLoop(det); }, 150);
   }
 
   function stopScanner() {
-    clearTimeout(hintTimer);
-    document.getElementById("scan-video").classList.add("hidden");   // no empty black box once the camera is off
-    if (!scanner) return;
-    var s = scanner; scanner = null;
-    try {
-      Promise.resolve(s.stop()).catch(function () {}).then(function () { try { s.clear(); } catch (e) {} });
-    } catch (e) { try { s.clear(); } catch (e2) {} }   // it never started (no camera)
+    clearTimeout(hintTimer); clearTimeout(loopTimer);
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video = null;
+    var box = document.getElementById("scan-video");
+    box.innerHTML = ""; box.classList.add("hidden");          // no empty black box once the camera is off
   }
   function closeSheet() { stopScanner(); sheet.classList.add("hidden"); }
 
@@ -178,35 +241,26 @@
     sheet.classList.remove("hidden"); linkBox.classList.add("hidden");
     document.getElementById("scan-video").classList.remove("hidden");
     msg.textContent = "Starting the camera…";
-    loadLib().then(function () {
-      scanner = new window.Html5Qrcode("scan-video", { formatsToSupport: formats(),
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false });
-      // A sharp, wide picture: phones default to a small, soft video that 1-D barcodes
-      // (especially on curved cans) don't decode from. Scan most of the frame, not a small box.
-      return scanner.start({ facingMode: "environment" }, {
-        fps: 15,
-        qrbox: function (w, h) { return { width: Math.floor(w * 0.92), height: Math.floor(h * 0.6) }; },
-        videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 },
-                            advanced: [{ focusMode: "continuous" }] }
-      }, function (text) { handleCode(text); }, function () {});
-    }).then(function () {
-      msg.textContent = "Hold the barcode flat and steady, about a hand's width away. On a can, turn it so the bars run straight across.";
+    getDetector().catch(function () {
+      throw new Error("The scanner needs signal the first time it's used. Type the number under the bars instead.");
+    }).then(function (det) {
+      return startCamera().then(function () { return det; }, function () {
+        throw new Error("The camera couldn't start (allow camera access for Luxor Ops). Take a photo of the barcode instead, or type the number below.");
+      });
+    }).then(function (det) {
+      msg.textContent = "Hold the barcode flat and steady, about a hand's width away. On a can, turn it so the bars face you.";
       hintTimer = setTimeout(function () {
-        if (scanner) msg.textContent = "Not reading? Tap “Take a photo of the barcode instead” below, or type the number under the bars.";
+        if (stream) msg.textContent = "Not reading? Tap “Take a photo of the barcode instead” below, or type the number under the bars.";
       }, 8000);
-    }).catch(function () {
-      if (scanner) { try { scanner.clear(); } catch (e) {} scanner = null; }
-      document.getElementById("scan-video").classList.add("hidden");
-      msg.textContent = "The camera couldn't start here (allow camera access). Take a photo of the barcode instead, or type the number below.";
+      scanLoop(det);
+    }).catch(function (e) {
+      stopScanner();
+      msg.textContent = e.message;
     });
   });
-  function formats() {
-    var F = window.Html5QrcodeSupportedFormats;
-    return [F.UPC_A, F.EAN_13, F.UPC_E, F.EAN_8, F.CODE_128, F.CODE_39, F.QR_CODE];
-  }
 
-  // Backup: a still photo is far sharper than the live video. Decode it on the
-  // phone first; if the bars still can't be read, the server reads the printed digits.
+  // Backup: a still photo is far sharper than the live video. Read it on the phone
+  // first; if the bars still can't be read, the server reads the printed digits.
   // Free the camera before the phone's own camera opens for the photo.
   document.getElementById("scan-photo").addEventListener("click", function () { stopScanner(); });
   document.getElementById("scan-photo-input").addEventListener("change", function () {
@@ -214,14 +268,14 @@
     if (!file) return;
     stopScanner(); linkBox.classList.add("hidden");
     msg.textContent = "Reading the barcode in your photo…";
-    loadLib().then(function () {
-      var reader = new window.Html5Qrcode("scan-file", { formatsToSupport: formats(), verbose: false });
-      return reader.scanFileV2(file, false).then(function (res) {
-        try { reader.clear(); } catch (e) {}
-        return res.decodedText;
-      }, function (err) { try { reader.clear(); } catch (e) {} throw err; });
+    getDetector().then(function (det) {
+      return createImageBitmap(file).then(function (bmp) { return det.detect(bmp); });
+    }).then(function (found) {
+      if (!found.length) throw new Error("none");
+      return found[0].rawValue;
     }).catch(function () {
       if (!navigator.onLine) throw new Error("Couldn't read the bars, and reading the digits needs signal. Type the number under the bars instead.");
+      msg.textContent = "Reading the numbers under the barcode…";
       return shrink(file).then(function (blob) {
         var fd = new FormData(); fd.append("photo", blob, "barcode.jpg");
         return fetch(app.dataset.barcodePhotoUrl, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": CSRF }, body: fd });
