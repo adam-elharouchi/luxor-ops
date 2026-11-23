@@ -193,10 +193,26 @@ def pay_for_week(location_id, week_start) -> dict:
 
 
 def weekly_pay_totals(location_id, last_week_start, weeks: int = 6) -> list:
+    """Hours and pay per week for the last few weeks, in one query."""
     from datetime import timedelta
+    first = last_week_start - timedelta(days=7 * (weeks - 1))
+    rows = db.query(
+        """
+        select sc.week_start, sc.status,
+               coalesce(sum(extract(epoch from (sh.end_datetime - sh.start_datetime)) / 3600.0), 0) as hours,
+               coalesce(sum(extract(epoch from (sh.end_datetime - sh.start_datetime)) / 3600.0
+                            * coalesce(e.hourly_rate, 0)), 0) as pay
+        from schedules sc
+        left join shifts sh on sh.schedule_id = sc.id
+        left join employees e on e.id = sh.employee_id
+        where sc.location_id = %s::uuid and sc.week_start between %s and %s
+        group by sc.week_start, sc.status
+        """, (location_id, first, last_week_start))
+    by_week = {r["week_start"]: r for r in rows}
     out = []
     for i in range(weeks - 1, -1, -1):
         wk = last_week_start - timedelta(days=7 * i)
-        p = pay_for_week(location_id, wk)
-        out.append({"week": wk, "hours": p["total_hours"], "pay": p["total_pay"], "status": p["status"]})
+        r = by_week.get(wk)
+        out.append({"week": wk, "hours": round(float(r["hours"]), 2) if r else 0,
+                    "pay": round(float(r["pay"]), 2) if r else 0, "status": r["status"] if r else None})
     return out
