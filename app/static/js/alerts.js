@@ -22,6 +22,7 @@
   if (!("serviceWorker" in navigator)) return;
   if (!("PushManager" in window) || !("Notification" in window)) {
     if (isIOS && !standalone) show("Want alerts for new schedules and shift swaps? Add Luxor Ops to your Home Screen first (Share, then Add to Home Screen), then open it from there.", false);
+    else show("This phone can't show alerts from Luxor Ops (iPhone needs iOS 16.4 or newer). You'll still get emails.", false);
     return;
   }
   if (Notification.permission === "denied") {
