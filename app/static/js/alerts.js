@@ -29,7 +29,13 @@
     show("Alerts are blocked for Luxor Ops. You can allow them in your phone's Settings, under Notifications.", false);
     return;
   }
-  navigator.serviceWorker.ready.then(function (reg) {
+  // Get the helper's registration directly (and give up after a few seconds)
+  // rather than waiting on serviceWorker.ready, which can wait forever.
+  var timeout = new Promise(function (_, fail) { setTimeout(function () { fail(new Error("timeout")); }, 5000); });
+  Promise.race([navigator.serviceWorker.register("/sw.js"), timeout]).catch(function () {
+    show("Alerts couldn't start on this phone just now. Close and reopen the app to try again. You'll still get emails.", false);
+    throw new Error("stop");
+  }).then(function (reg) {
     return reg.pushManager.getSubscription().then(function (sub) {
       if (sub && Notification.permission === "granted") {
         post("/push/subscribe", sub.toJSON());          // keep the server's copy fresh
@@ -51,5 +57,5 @@
         });
       });
     });
-  });
+  }).catch(function () {});
 })();
