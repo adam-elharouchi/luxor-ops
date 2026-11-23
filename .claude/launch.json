@@ -4,8 +4,21 @@
     {
       "name": "luxor",
       "runtimeExecutable": ".venv/bin/gunicorn",
-      "runtimeArgs": ["wsgi:app", "-b", "127.0.0.1:5055", "--workers", "1", "--timeout", "180"],
-      "port": 5055
+      "runtimeArgs": [
+        "wsgi:app",
+        "-b",
+        "127.0.0.1:5055",
+        "--workers",
+        "1",
+        "--timeout",
+        "180",
+        "--access-logfile",
+        "-"
+      ],
+      "port": 5055,
+      "env": {
+        "DISABLE_REMINDERS": "1"
+      }
     }
   ]
 }
