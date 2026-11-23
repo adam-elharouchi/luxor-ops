@@ -44,8 +44,10 @@ def create_app() -> Flask:
 
     @app.context_processor
     def inject_globals():
-        return {"current_user": current_user(), "impersonator": impersonator(),
-                "csrf_token": csrf_token}
+        from . import nav
+        user, imp = current_user(), impersonator()
+        return {"current_user": user, "impersonator": imp, "csrf_token": csrf_token,
+                "menu": nav.build(user, imp)}
 
     from .auth import bp as auth_bp
     from .availability import bp as availability_bp

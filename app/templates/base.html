@@ -74,44 +74,46 @@
   </style>
   <script src="https://unpkg.com/htmx.org@2.0.3"></script>
 </head>
-<body class="bg-cream text-slate-800 font-sans antialiased min-h-screen flex flex-col">
-  {% set bp = request.blueprint %}
-  {% if current_user and current_user.role in ('owner', 'admin') %}
-    {% set nav = [
-      ('main.index', 'Home', 'main'),
-      ('scheduling.schedule', 'Schedule', 'scheduling'),
-      ('people.staff_list', 'Staff', 'people'),
-      ('availability.dashboard', 'Availability', 'availability'),
-      ('inventory.ingredients', 'Inventory', 'inventory'),
-      ('promotions.index', 'Promotions', 'promotions'),
-      ('settings.settings_home', 'Settings', 'settings'),
-    ] + ([('auth.view_as_page', 'View as', 'auth')] if current_user.role == 'admin' and not impersonator else []) %}
+<body class="bg-cream text-slate-800 font-sans antialiased min-h-screen flex flex-col {{ 'pb-20 lg:pb-0' if current_user else '' }}">
+  {% set role = current_user.role if current_user else None %}
+  {% macro icon(name) -%}
+    {%- if name == 'home' -%}<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>
+    {%- elif name == 'calendar' -%}<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>
+    {%- elif name == 'box' -%}<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>
+    {%- elif name == 'people' -%}<circle cx="9" cy="9" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="8" r="2.5"/><path d="M16 14c3 0 5 2 5 5"/>
+    {%- elif name == 'clock' -%}<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>
+    {%- endif -%}
+  {%- endmacro %}
 
-  {% elif current_user %}
-    {% set nav = [
-      ('main.index', 'Home', 'main'),
-      ('scheduling.my_shifts', 'My Shifts', 'scheduling'),
-      ('availability.my_availability', 'Availability', 'availability'),
-      ('inventory.count', 'Count', 'inventory'),
-    ] %}
-  {% else %}
-    {% set nav = [] %}
-  {% endif %}
-
-  <header class="bg-ink text-slate-200 sticky top-0 z-30 border-b border-white/5">
+  <header class="bg-ink text-slate-200 sticky top-0 z-30 border-b border-white/5" style="padding-top: env(safe-area-inset-top)">
     <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-4">
       <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 shrink-0" aria-label="Luxor Ops home">
         <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="109" height="32" class="h-8 w-auto">
         <span class="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400 border-l border-white/15 pl-2.5">Ops</span>
       </a>
 
-      {% if nav %}
-      <nav class="hidden lg:flex items-center gap-0.5 text-sm ml-2 whitespace-nowrap" aria-label="Main">
-        {% for endpoint, label, owner_bp in nav %}
-          {% set active = (bp == owner_bp) %}
-          <a href="{{ url_for(endpoint) }}"
-             class="px-3 py-1.5 rounded-md {{ 'text-gold bg-white/[0.06]' if active else 'text-slate-300 hover:text-white hover:bg-white/[0.04]' }}"
-             {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% if current_user %}
+      {# ---- desktop: a few items, related pages in short dropdowns ---- #}
+      <nav class="hidden lg:flex items-center gap-1 text-sm ml-4" aria-label="Main">
+        {% for l in menu.links %}
+          <a href="{{ l.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if l.active else 'text-slate-300 hover:text-white' }}" {% if l.active %}aria-current="page"{% endif %}>{{ l.label }}</a>
+        {% endfor %}
+        {% for g in menu.groups %}
+          {% if g.children %}
+          <details class="nav-dd relative">
+            <summary class="flex items-center gap-1 px-3 py-2 rounded-md cursor-pointer select-none {{ 'text-gold' if g.active else 'text-slate-300 hover:text-white' }}">
+              {{ g.label }}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="opacity-60"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="absolute left-0 mt-1 w-56 rounded-lg border border-white/10 bg-ink-2 py-1.5 shadow-xl">
+              {% for i in g.children %}
+              <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-300 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
+              {% endfor %}
+            </div>
+          </details>
+          {% else %}
+          <a href="{{ g.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if g.active else 'text-slate-300 hover:text-white' }}">{{ g.label }}</a>
+          {% endif %}
         {% endfor %}
       </nav>
       {% endif %}
@@ -119,14 +121,28 @@
       <div class="flex-1"></div>
 
       {% if current_user %}
-      <div class="hidden lg:flex items-center gap-3 text-sm whitespace-nowrap">
-        <span class="hidden xl:inline text-slate-400">{{ current_user.name }}</span>
-        <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border {{ 'border-gold/50 text-gold' if current_user.role in ('owner', 'admin') else 'border-white/15 text-slate-400' }}">{{ current_user.role }}</span>
-        <form method="post" action="{{ url_for('auth.logout') }}">
-          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="text-slate-400 hover:text-white">Sign out</button>
-        </form>
-      </div>
+      {# ---- desktop: account menu ---- #}
+      <details class="nav-dd relative hidden lg:block">
+        <summary class="flex items-center gap-2 cursor-pointer select-none rounded-full py-1 pl-1 pr-2.5 hover:bg-white/[0.05]">
+          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gold/15 text-gold text-xs font-semibold">{{ (current_user.name or '?')[:1] }}</span>
+          <span class="text-sm text-slate-300">{{ (current_user.name or '').split()[0] }}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="opacity-60"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="absolute right-0 mt-1 w-60 rounded-lg border border-white/10 bg-ink-2 py-1.5 shadow-xl text-sm">
+          <div class="px-4 py-2 border-b border-white/5 mb-1">
+            <div class="text-white truncate">{{ current_user.name }}</div>
+            <div class="text-[11px] uppercase tracking-wider text-gold">{{ role }}</div>
+          </div>
+          {% for i in menu.account %}
+          <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-300 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
+          {% endfor %}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="border-t border-white/5 mt-1 pt-1">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="w-full text-left px-4 py-2 text-slate-400 hover:bg-white/[0.05] hover:text-white">Sign out</button>
+          </form>
+        </div>
+      </details>
+
       <button type="button" id="nav-toggle" class="lg:hidden -mr-2 p-2 text-slate-300 hover:text-white" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
@@ -134,23 +150,52 @@
     </div>
 
     {% if current_user %}
-    <div id="mobile-nav" class="lg:hidden hidden border-t border-white/5 bg-ink-2">
-      <nav class="max-w-5xl mx-auto px-4 py-2 flex flex-col text-sm" aria-label="Main">
-        {% for endpoint, label, owner_bp in nav %}
-          {% set active = (bp == owner_bp) %}
-          <a href="{{ url_for(endpoint) }}" class="py-2.5 {{ 'text-gold' if active else 'text-slate-300' }}" {% if active %}aria-current="page"{% endif %}>{{ label }}</a>
+    {# ---- phone: full menu in sections ---- #}
+    <div id="mobile-nav" class="lg:hidden hidden border-t border-white/5 bg-ink-2 max-h-[75vh] overflow-y-auto">
+      <nav class="max-w-5xl mx-auto px-4 py-3 text-[15px]" aria-label="Main">
+        {% for l in menu.links %}
+          <a href="{{ l.url }}" class="block py-2.5 {{ 'text-gold' if l.active else 'text-slate-200' }}">{{ l.label }}</a>
         {% endfor %}
-        <div class="flex items-center justify-between py-3 mt-1 border-t border-white/5">
-          <span class="text-slate-400">{{ current_user.name }} · {{ current_user.role }}</span>
-          <form method="post" action="{{ url_for('auth.logout') }}">
-            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <button class="text-slate-300 hover:text-white">Sign out</button>
-          </form>
+        {% for g in menu.groups %}
+          {% if g.children %}
+          <div class="mt-3 mb-1 text-[11px] uppercase tracking-[0.14em] text-slate-500">{{ g.label }}</div>
+          {% for i in g.children %}
+          <a href="{{ i.url }}" class="block py-2.5 pl-1 {{ 'text-gold' if i.active else 'text-slate-200' }}">{{ i.label }}</a>
+          {% endfor %}
+          {% else %}
+          <a href="{{ g.url }}" class="block mt-2 py-2.5 {{ 'text-gold' if g.active else 'text-slate-200' }}">{{ g.label }}</a>
+          {% endif %}
+        {% endfor %}
+        <div class="mt-3 pt-3 border-t border-white/5">
+          {% for i in menu.account %}
+          <a href="{{ i.url }}" class="block py-2.5 {{ 'text-gold' if i.active else 'text-slate-300' }}">{{ i.label }}</a>
+          {% endfor %}
+          <div class="flex items-center justify-between py-3">
+            <span class="text-slate-400 text-sm">{{ current_user.name }} · {{ role }}</span>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <button class="text-slate-200">Sign out</button>
+            </form>
+          </div>
         </div>
       </nav>
     </div>
     {% endif %}
   </header>
+
+  {% if current_user and menu.tabs %}
+  {# ---- phone: bottom tab bar, like an app ---- #}
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-ink/95 backdrop-blur border-t border-white/10" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="Quick">
+    <div class="grid grid-cols-{{ menu.tabs|length }} max-w-md mx-auto">
+      {% for t in menu.tabs %}
+      <a href="{{ t.url }}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] {{ 'text-gold' if t.active else 'text-slate-400' }}" {% if t.active %}aria-current="page"{% endif %}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ icon(t.icon) }}</svg>
+        {{ t.label }}
+      </a>
+      {% endfor %}
+    </div>
+  </nav>
+  {% endif %}
 
   {% if impersonator %}
   <div class="bg-gold text-ink-2">
@@ -191,6 +236,21 @@
       btn.addEventListener("click", function () {
         var open = menu.classList.toggle("hidden") === false;
         btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    })();
+    // Desktop dropdowns: one open at a time; click elsewhere or Esc closes.
+    (function () {
+      var dds = document.querySelectorAll("details.nav-dd");
+      dds.forEach(function (d) {
+        d.addEventListener("toggle", function () {
+          if (d.open) dds.forEach(function (o) { if (o !== d) o.open = false; });
+        });
+      });
+      document.addEventListener("click", function (e) {
+        dds.forEach(function (d) { if (d.open && !d.contains(e.target)) d.open = false; });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") dds.forEach(function (d) { d.open = false; });
       });
     })();
     // Installable app: register the service worker (offline page + fast loads).

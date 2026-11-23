@@ -32,26 +32,6 @@ def import_clover():
     return redirect(url_for("sales.import_page"))
 
 
-@bp.route("/sales/import/sling", methods=["POST"])
-@owner_required
-def import_sling():
-    f = request.files.get("file")
-    if not f or not f.filename:
-        flash("Choose a Sling CSV file.", "error")
-        return redirect(url_for("sales.import_page"))
-    try:
-        text = f.read().decode("utf-8-sig")
-    except UnicodeDecodeError:
-        flash("Couldn't read that file as text.", "error")
-        return redirect(url_for("sales.import_page"))
-    res = service.import_sling(default_location_id(), text)
-    msg = f"Sling: imported {res['imported']} timesheets."
-    if res["unmatched"]:
-        msg += f" Unmatched staff: {', '.join(res['unmatched'][:6])}."
-    flash(msg, "info")
-    return redirect(url_for("sales.import_page"))
-
-
 @bp.route("/coverage/suggest")
 @owner_required
 def suggest():

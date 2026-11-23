@@ -1,11 +1,10 @@
-"""Unit tests for the Clover/Sling parsers and sales math. No database."""
+"""Unit tests for the Clover parser and sales math. No database."""
 from __future__ import annotations
 
 from datetime import datetime
 
 from app.sales import calc
 from app.sales.clover import parse_clover_orders
-from app.sales.sling import parse_sling_csv
 
 
 def test_clover_parse_rest_shape():
@@ -35,25 +34,6 @@ def test_clover_parse_accepts_plain_list_and_skips_bad():
     ]
     out = parse_clover_orders(data)
     assert [o["clover_order_id"] for o in out] == ["A"]
-
-
-def test_sling_parse_maps_columns():
-    csv_text = "Employee,Email,Clock In,Clock Out,Break\n" \
-               "Aisha Haddad,aisha@luxorcafe.test,2026-11-16 08:00,2026-11-16 13:00,30\n"
-    res = parse_sling_csv(csv_text)
-    assert res["columns"]["clock_in"] == "Clock In"
-    row = res["rows"][0]
-    assert row["employee_email"] == "aisha@luxorcafe.test"
-    assert row["break_minutes"] == 30
-    assert row["clock_out"].hour == 13
-
-
-def test_sling_parse_alternate_headers():
-    csv_text = "Name,Start Time,End Time\nBen,11/16/2026 16:00,11/16/2026 19:00\n"
-    res = parse_sling_csv(csv_text)
-    assert res["columns"]["clock_in"] == "Start Time"
-    assert res["rows"][0]["employee_name"] == "Ben"
-    assert res["rows"][0]["clock_out"].hour == 19
 
 
 def test_timesheet_hours_and_labor_cost():

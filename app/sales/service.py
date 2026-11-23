@@ -1,4 +1,4 @@
-"""Sales & labor DB adapter: Clover/Sling import and the dashboard aggregates."""
+"""Sales & labor DB adapter: Clover import and the dashboard aggregates."""
 from __future__ import annotations
 
 from collections import defaultdict
@@ -8,7 +8,6 @@ from .. import db
 from ..availability.intervals import time_to_min
 from . import calc
 from .clover import parse_clover_orders
-from .sling import parse_sling_csv
 
 DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKS = 8  # the seed window; each weekday appears exactly 8 times in 56 days
@@ -39,28 +38,6 @@ def import_clover(location_id, data):
                         " values (%s, %s, %s, %s, %s)",
                         (row["id"], li["clover_item_id"], li["name"], li["price_cents"], li["quantity"]))
     return {"parsed": len(orders), "imported": imported, "skipped": len(orders) - imported}
-
-
-def import_sling(location_id, text):
-    parsed = parse_sling_csv(text)
-    emps = db.query("select id, name, email from employees where location_id=%s::uuid", (location_id,))
-    by_email = {(e["email"] or "").lower(): e["id"] for e in emps}
-    by_name = {(e["name"] or "").lower(): e["id"] for e in emps}
-    imported, unmatched = 0, []
-    with db.get_conn() as conn:
-        with conn.cursor() as cur:
-            for r in parsed["rows"]:
-                eid = by_email.get(r["employee_email"].lower()) or by_name.get(r["employee_name"].lower())
-                if not eid:
-                    unmatched.append(r["employee_name"] or r["employee_email"] or "?")
-                    continue
-                cur.execute(
-                    "insert into timesheets (employee_id, clock_in, clock_out, break_minutes, source)"
-                    " values (%s, %s, %s, %s, 'sling_csv')",
-                    (eid, r["clock_in"], r["clock_out"], r["break_minutes"]))
-                imported += 1
-    return {"parsed": len(parsed["rows"]), "imported": imported,
-            "unmatched": sorted(set(unmatched)), "columns": parsed["columns"]}
 
 
 # ---- dashboard -------------------------------------------------------------
