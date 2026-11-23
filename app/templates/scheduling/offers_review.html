@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Shift offers · Luxor Ops{% endblock %}
+{% block content %}
+{% macro when(o) %}{{ day_labels[o.start_datetime.weekday()] }} {{ o.start_datetime.strftime('%b') }} {{ o.start_datetime.day }}, {{ o.start_datetime.strftime('%-H:%M') }}–{{ o.end_datetime.strftime('%-H:%M') }}{% if o.position_name %} · {{ o.position_name }}{% endif %}{% endmacro %}
+<div class="max-w-2xl space-y-5">
+  <div>
+    <h1>Shift offers</h1>
+    <p class="text-sm text-slate-500 mt-1">When someone can't work a shift and a coworker takes it, it waits here for you. Approving moves the shift and tells them both.</p>
+  </div>
+
+  <div class="space-y-2">
+    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Waiting for you ({{ waiting|length }})</h2>
+    {% for o in waiting %}
+    <div class="card px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="font-medium">{{ when(o) }}</div>
+        <div class="text-slate-600"><b class="font-medium">{{ o.offered_by_name }}</b> can't work it &rarr; <b class="font-medium">{{ o.taken_by_name }}</b> will</div>
+        {% if o.note %}<div class="text-xs text-slate-400 mt-0.5">"{{ o.note }}"</div>{% endif %}
+      </div>
+      <div class="flex items-center gap-2">
+        <form method="post" action="{{ url_for('scheduling.decline_offer', offer_id=o.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="rounded-md border border-slate-300 px-3 py-2 text-slate-600 hover:bg-slate-50">Decline</button>
+        </form>
+        <form method="post" action="{{ url_for('scheduling.approve_offer', offer_id=o.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn-gold">Approve</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card px-4 py-4 text-sm text-slate-400">Nothing waiting.</div>
+    {% endfor %}
+  </div>
+
+  <div class="space-y-2">
+    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Offered, nobody's taken it yet ({{ open|length }})</h2>
+    {% for o in open %}
+    <div class="card px-4 py-3 text-sm">
+      <div class="font-medium">{{ when(o) }}</div>
+      <div class="text-slate-500 text-xs">{{ o.offered_by_name }} · offered to {{ o.offered_to_name or 'anyone who can work it' }}</div>
+    </div>
+    {% else %}
+    <div class="card px-4 py-4 text-sm text-slate-400">None.</div>
+    {% endfor %}
+  </div>
+
+  {% if recent %}
+  <div class="space-y-2">
+    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Recently decided</h2>
+    <div class="card divide-y divide-slate-100">
+      {% for o in recent %}
+      <div class="px-4 py-2.5 text-sm flex justify-between gap-3">
+        <span>{{ when(o) }} · {{ o.offered_by_name }} &rarr; {{ o.taken_by_name }}</span>
+        <span class="{{ 'text-green-700' if o.status == 'approved' else 'text-slate-400' }}">{{ o.status }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

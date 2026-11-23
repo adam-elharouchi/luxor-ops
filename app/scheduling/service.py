@@ -282,7 +282,8 @@ def schedulable_employees(location_id):
 def staff_published_shifts(employee_id, week_start):
     return db.query(
         """
-        select sh.start_datetime, sh.end_datetime, sh.is_opener, sh.is_closer, p.name as position_name
+        select sh.id, sh.employee_id, sh.start_datetime, sh.end_datetime, sh.is_opener, sh.is_closer,
+               p.name as position_name
         from shifts sh
         join schedules sc on sc.id = sh.schedule_id
         left join positions p on p.id = sh.position_id

@@ -20,6 +20,7 @@ _TEAM_GROUPS = [
         ("availability.dashboard", "Availability & time off", None),
         ("settings.coverage", "Coverage needs", None),
         ("scheduling.my_shifts", "My shifts", ("manager",)),
+        ("scheduling.offers_mine", "Shifts up for grabs", ("manager",)),
         ("availability.my_availability", "My availability", ("manager",)),
     ]),
     ("Team", [
@@ -44,6 +45,7 @@ _STAFF_ITEMS = [
     ("scheduling.my_shifts", "My shifts"),
     ("availability.my_availability", "Availability"),
     ("availability.my_time_off", "Time off"),
+    ("scheduling.offers_mine", "Shift offers"),
     ("inventory.count", "Count"),
 ]
 _STAFF_TABS = [("main.index", "Home", "home"), ("scheduling.my_shifts", "Shifts", "calendar"),
@@ -85,8 +87,6 @@ def build(user, impersonator) -> dict:
         links = [_item(e, l) for e, l in _STAFF_ITEMS if _exists(e)]
         groups = []
         tabs = [_item(e, l, i) for e, l, i in _STAFF_TABS if _exists(e)]
-        if _exists("scheduling.offers_mine"):
-            account.append(_item("scheduling.offers_mine", "Shift offers"))
     # Light up the tab for the section you're in, not only the exact page.
     section = {"scheduling": "calendar", "availability": "clock" if role not in MANAGER_ROLES else "calendar",
                "settings": "calendar", "inventory": "box", "people": "people", "main": "home"}.get(request.blueprint)

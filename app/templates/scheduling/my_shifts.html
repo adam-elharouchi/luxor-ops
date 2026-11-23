@@ -1,31 +1,85 @@
 {% extends "base.html" %}
-{% block title %}My Shifts · Luxor Ops{% endblock %}
+{% block title %}My shifts · Luxor Ops{% endblock %}
 {% block content %}
 <div class="max-w-lg mx-auto space-y-4">
   <div class="flex items-center justify-between">
-    <h1>My Shifts</h1>
+    <h1>My shifts</h1>
     <div class="flex items-center gap-2 text-sm">
-      <a href="{{ url_for('scheduling.my_shifts', week=prev_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&larr;</a>
-      <span class="text-slate-600">{{ week.strftime('%b %d') }}</span>
-      <a href="{{ url_for('scheduling.my_shifts', week=next_week.isoformat()) }}" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100">&rarr;</a>
+      <a href="{{ url_for('scheduling.my_shifts', week=prev_week.isoformat()) }}" class="px-2.5 py-1.5 rounded border border-slate-300 hover:bg-slate-100" aria-label="Previous week">&larr;</a>
+      <span class="text-slate-600">{{ week.strftime('%b') }} {{ week.day }}</span>
+      <a href="{{ url_for('scheduling.my_shifts', week=next_week.isoformat()) }}" class="px-2.5 py-1.5 rounded border border-slate-300 hover:bg-slate-100" aria-label="Next week">&rarr;</a>
     </div>
   </div>
 
+  {% if up_for_grabs %}
+  <a href="{{ url_for('scheduling.offers_mine') }}" class="flex items-center justify-between rounded-lg border border-gold/40 bg-indigo-50 px-4 py-3 text-sm">
+    <span><b>{{ up_for_grabs }}</b> shift{{ 's' if up_for_grabs != 1 }} up for grabs that you could take</span>
+    <span class="text-indigo-700">See &rarr;</span>
+  </a>
+  {% endif %}
+
   <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
     {% for s in shifts %}
-    <div class="flex items-center justify-between px-4 py-3 text-sm">
-      <div>
-        <div class="font-medium">{{ day_labels[s.start_datetime.weekday()] }} {{ s.start_datetime.strftime('%b %d') }}</div>
-        <div class="text-slate-500">{{ s.start_datetime.strftime('%H:%M') }}–{{ s.end_datetime.strftime('%H:%M') }}{% if s.position_name %} · {{ s.position_name }}{% endif %}</div>
+    <div class="px-4 py-3 text-sm">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-medium">{{ day_labels[s.start_datetime.weekday()] }} {{ s.start_datetime.strftime('%b') }} {{ s.start_datetime.day }}</div>
+          <div class="text-slate-500">{{ s.start_datetime.strftime('%-H:%M') }}–{{ s.end_datetime.strftime('%-H:%M') }}{% if s.position_name %} · {{ s.position_name }}{% endif %}</div>
+        </div>
+        <div class="text-xs space-x-1">
+          {% if s.is_opener %}<span class="px-1.5 py-0.5 rounded bg-green-100 text-green-700">open</span>{% endif %}
+          {% if s.is_closer %}<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
+        </div>
       </div>
-      <div class="text-xs">
-        {% if s.is_opener %}<span class="px-1.5 py-0.5 rounded bg-green-100 text-green-700">open</span>{% endif %}
-        {% if s.is_closer %}<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">close</span>{% endif %}
-      </div>
+      {% if s.offer %}
+        <div class="mt-2 flex items-center justify-between rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          <span>
+            {% if s.offer.status == 'taken' %}{{ s.offer.taken_by_name }} took it. Waiting for the owner to approve.
+            {% elif s.offer.offered_to %}Offered to {{ s.offer.offered_to_name }}.
+            {% else %}Offered to everyone who can work it.{% endif %}
+          </span>
+          <form method="post" action="{{ url_for('scheduling.cancel_offer', offer_id=s.offer.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ url_for('scheduling.my_shifts', week=week.isoformat()) }}">
+            <button class="text-slate-500 hover:text-red-600 underline">withdraw</button>
+          </form>
+        </div>
+      {% elif s.start_datetime > now %}
+        <details class="mt-2">
+          <summary class="cursor-pointer text-xs text-indigo-700">Can't make it? Offer this shift</summary>
+          <form method="post" action="{{ url_for('scheduling.offer_shift', shift_id=s.id) }}" class="mt-2 space-y-2">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="week" value="{{ week.isoformat() }}">
+            <label class="block text-xs text-slate-600">Offer to
+              <select name="offered_to" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 text-sm bg-white">
+                <option value="">Anyone who can work it</option>
+                {% for c in coworkers if c.id|string != current_user.employee_id %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="block text-xs text-slate-600">Note <span class="text-slate-400">(optional)</span>
+              <input name="note" maxlength="300" placeholder="e.g. family thing, happy to swap for Sunday" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-2 text-sm">
+            </label>
+            <button class="btn-gold w-full">Offer shift</button>
+            <p class="text-[11px] text-slate-400">It stays your shift until someone takes it and the owner approves.</p>
+          </form>
+        </details>
+      {% endif %}
     </div>
     {% else %}
     <div class="px-4 py-6 text-center text-sm text-slate-400">No published shifts for this week yet.</div>
     {% endfor %}
   </div>
+
+  {% if changes %}
+  <div class="rounded-lg border border-slate-200 bg-white p-4 space-y-2">
+    <h2 class="font-display text-base text-slate-900">Changes to your shifts</h2>
+    {% for c in changes %}
+    <div class="text-sm border-t border-slate-100 pt-2 first:border-0 first:pt-0">
+      <div class="text-slate-800"><b class="font-medium">{{ {'added': 'Added', 'removed': 'Removed', 'reassigned': 'Moved to someone else'}[c.action] }}:</b> {{ c.shift_summary }}</div>
+      <div class="text-slate-500 text-xs mt-0.5">Why: {{ c.reason }}{% if c.changed_by_name %} · {{ c.changed_by_name }}{% endif %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

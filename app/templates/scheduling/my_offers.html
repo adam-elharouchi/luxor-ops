@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Shift offers · Luxor Ops{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto space-y-5">
+  <div>
+    <h1>Shift offers</h1>
+    <p class="text-sm text-slate-500 mt-1">Shifts coworkers can't make. Take one and the owner approves it before it's yours.</p>
+  </div>
+
+  <div class="space-y-2">
+    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Up for grabs</h2>
+    {% for o in available %}
+    <div class="card px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <div>
+        <div class="font-medium">{{ day_labels[o.start_datetime.weekday()] }} {{ o.start_datetime.strftime('%b') }} {{ o.start_datetime.day }}, {{ o.start_datetime.strftime('%-H:%M') }}–{{ o.end_datetime.strftime('%-H:%M') }}</div>
+        <div class="text-xs text-slate-500">{{ o.offered_by_name }}'s shift{% if o.position_name %} · {{ o.position_name }}{% endif %}{% if o.offered_to %} · asked you{% endif %}</div>
+        {% if o.note %}<div class="text-xs text-slate-400 mt-0.5">"{{ o.note }}"</div>{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('scheduling.take_offer', offer_id=o.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn-gold whitespace-nowrap">I'll take it</button>
+      </form>
+    </div>
+    {% else %}
+    <div class="card px-4 py-4 text-sm text-slate-400">Nothing up for grabs that you could work right now.</div>
+    {% endfor %}
+  </div>
+
+  <div class="space-y-2">
+    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Shifts you offered</h2>
+    {% for o in mine %}
+    <div class="card px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <div>
+        <div class="font-medium">{{ day_labels[o.start_datetime.weekday()] }} {{ o.start_datetime.strftime('%b') }} {{ o.start_datetime.day }}, {{ o.start_datetime.strftime('%-H:%M') }}–{{ o.end_datetime.strftime('%-H:%M') }}</div>
+        <div class="text-xs text-slate-500">
+          {% if o.status == 'open' %}Waiting for someone to take it{% if o.offered_to %} (asked {{ o.offered_to_name }}){% endif %}
+          {% elif o.status == 'taken' %}{{ o.taken_by_name }} took it · waiting for approval
+          {% elif o.status == 'approved' %}Approved · {{ o.taken_by_name }} works it now
+          {% elif o.status == 'declined' %}Not approved · still yours
+          {% else %}Withdrawn{% endif %}
+        </div>
+      </div>
+      {% if o.status in ('open', 'taken') %}
+      <form method="post" action="{{ url_for('scheduling.cancel_offer', offer_id=o.id) }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="text-xs text-slate-500 hover:text-red-600 underline">withdraw</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card px-4 py-4 text-sm text-slate-400">You haven't offered any shifts. Use "Can't make it?" on <a class="text-indigo-700 underline" href="{{ url_for('scheduling.my_shifts') }}">My shifts</a>.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
