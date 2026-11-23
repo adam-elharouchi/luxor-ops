@@ -17,16 +17,14 @@ _TEAM_GROUPS = [
     ("Schedule", [
         ("scheduling.schedule", "Build the schedule", None),
         ("scheduling.offers_review", "Shift offers", None),
-        ("availability.dashboard", "Availability & time off", None),
-        ("settings.coverage", "Coverage needs", None),
         ("scheduling.my_shifts", "My shifts", ("manager",)),
         ("scheduling.offers_mine", "Shifts up for grabs", ("manager",)),
         ("availability.my_availability", "My availability", ("manager",)),
     ]),
     ("Team", [
-        ("people.staff_list", "Staff", None),
+        ("people.staff_list", "Staff & availability", None),
         ("people.pay", "Pay", PAY_ROLES),
-        ("people.positions_list", "Positions", None),
+        ("settings.settings_home", "Settings", None),
     ]),
     ("Inventory", [
         ("inventory.ingredients", "Stock", None),
@@ -88,8 +86,8 @@ def build(user, impersonator) -> dict:
         groups = []
         tabs = [_item(e, l, i) for e, l, i in _STAFF_TABS if _exists(e)]
     # Light up the tab for the section you're in, not only the exact page.
-    section = {"scheduling": "calendar", "availability": "clock" if role not in MANAGER_ROLES else "calendar",
-               "settings": "calendar", "inventory": "box", "people": "people", "main": "home"}.get(request.blueprint)
+    section = {"scheduling": "calendar", "availability": "clock" if role not in MANAGER_ROLES else "people",
+               "settings": "people", "inventory": "box", "people": "people", "main": "home"}.get(request.blueprint)
     for t in tabs:
         t["active"] = t["active"] or (section is not None and t["icon"] == section)
     return {"links": links, "groups": groups, "tabs": tabs, "account": account}

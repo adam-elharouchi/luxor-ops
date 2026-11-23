@@ -42,10 +42,19 @@ def _manager_blocked(emp) -> bool:
 @bp.route("/staff")
 @owner_required
 def staff_list():
+    from ..availability import service as av
+    from ..settings import service as st
+    loc = service.default_location_id()
+    week = av.next_monday()
     return render_template(
         "people/staff.html",
         employees=service.list_employees(),
         positions=service.list_positions(),
+        submitted=av.submitted_ids(week),
+        avail_week=week,
+        pending=av.list_pending_time_off(loc),
+        app_settings=st.get_app_settings(loc),
+        day_labels=["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     )
 
 
@@ -186,7 +195,7 @@ def pay():
 @bp.route("/positions")
 @owner_required
 def positions_list():
-    return render_template("people/positions.html", positions=service.list_positions())
+    return redirect(url_for("settings.settings_home") + "#positions")
 
 
 @bp.route("/positions", methods=["POST"])
@@ -198,7 +207,7 @@ def positions_create():
     else:
         service.create_position(service.default_location_id(), name)
         flash(f"Added position {name}.", "info")
-    return redirect(url_for("people.positions_list"))
+    return redirect(url_for("settings.settings_home") + "#positions")
 
 
 @bp.route("/positions/<position_id>/delete", methods=["POST"])
@@ -206,4 +215,4 @@ def positions_create():
 def positions_delete(position_id):
     service.delete_position(position_id)
     flash("Position removed.", "info")
-    return redirect(url_for("people.positions_list"))
+    return redirect(url_for("settings.settings_home") + "#positions")

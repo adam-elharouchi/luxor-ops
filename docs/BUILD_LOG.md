@@ -314,3 +314,10 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - **Counting on the phone.** Counts made with no signal are saved on the phone and sent when it's back online. The camera scans product barcodes to jump to the item (owners and managers link a new barcode once). A shelf photo is read by the AI into suggested counts, each marked for the person to check before submitting.
 - **Notifications.** Email plus phone alerts (for anyone who turns them on in the home-screen app): schedule published, shift added or removed, shift offers and approvals, and availability reminders a day and three hours before the deadline, sent only to people who haven't submitted.
 - **Phone pass.** Every main page was checked at phone width; the staff list became cards on a phone.
+
+## Step 7: fewer pages
+
+- The schedule no longer shows the solver status line.
+- The Availability page is gone. The Staff page now shows how many people have submitted availability for next week (and the deadline), a Submitted / Not submitted badge on each person, and the pending time-off requests with Approve / Deny. The old /availability link goes to the Staff page.
+- Positions and Coverage are now sections of Settings (Settings#positions, Settings#coverage). The old /positions and /coverage links go there, and adding or removing one returns there too.
+- Menu: Team holds Staff & availability, Pay (owner only) and Settings; the separate Availability, Coverage and Positions entries are gone.

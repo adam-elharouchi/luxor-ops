@@ -29,7 +29,7 @@ def team(app):
 
 def test_manager_runs_the_cafe_but_never_sees_pay(client, app, team):
     sign_in(client, app, team["manager"])
-    for page in ("/", "/schedule", "/staff", "/availability", "/inventory/ingredients", "/settings", "/promotions"):
+    for page in ("/", "/schedule", "/staff", "/inventory/ingredients", "/settings", "/promotions"):
         assert client.get(page).status_code == 200, page
     roster = client.get("/staff").get_data(as_text=True)
     assert "23.50" not in roster and "Hourly rate" not in roster

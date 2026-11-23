@@ -213,6 +213,12 @@ def resolve_availability_bulk(employee_ids, dates) -> dict:
 
 # ---- owner dashboard -------------------------------------------------------
 
+def submitted_ids(week_start) -> set:
+    """Everyone who has availability covering that week, in one query."""
+    rows = db.query("select distinct employee_id from availability_sets where status='active' "
+                    "and effective_from <= %s and effective_to >= %s", (week_start, week_start))
+    return {str(r["employee_id"]) for r in rows}
+
 def submission_status(location_id) -> dict:
     week = next_monday()
     staff = db.query(

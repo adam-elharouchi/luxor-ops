@@ -170,14 +170,9 @@ def request_time_off():
 @bp.route("/availability")
 @owner_required
 def dashboard():
-    loc = default_location_id()
-    return render_template(
-        "availability/dashboard.html",
-        status=av.submission_status(loc),
-        pending=av.list_pending_time_off(loc),
-        app_settings=st.get_app_settings(loc),
-        day_labels=DAY_LABELS,
-    )
+    """Folded into the Staff page: each person shows whether they've submitted,
+    and time-off requests are at the top."""
+    return redirect(url_for("people.staff_list"))
 
 
 @bp.route("/time-off/<time_off_id>/approve", methods=["POST"])
@@ -185,7 +180,7 @@ def dashboard():
 def approve_time_off(time_off_id):
     av.set_time_off_status(time_off_id, "approved")
     flash("Time-off approved.", "info")
-    return redirect(url_for("availability.dashboard"))
+    return redirect(url_for("people.staff_list") + "#time-off")
 
 
 @bp.route("/time-off/<time_off_id>/deny", methods=["POST"])
@@ -193,4 +188,4 @@ def approve_time_off(time_off_id):
 def deny_time_off(time_off_id):
     av.set_time_off_status(time_off_id, "denied")
     flash("Time-off denied.", "info")
-    return redirect(url_for("availability.dashboard"))
+    return redirect(url_for("people.staff_list") + "#time-off")

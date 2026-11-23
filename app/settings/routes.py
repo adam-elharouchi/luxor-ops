@@ -18,6 +18,8 @@ def settings_home():
         app_settings=service.get_app_settings(loc),
         days=service.DAYS,
         special_days=service.list_special_days(loc),
+        coverage=service.list_coverage(loc),
+        positions=list_positions(),
     )
 
 
@@ -64,13 +66,7 @@ def save_schedule_settings():
 @bp.route("/coverage")
 @owner_required
 def coverage():
-    loc = default_location_id()
-    return render_template(
-        "settings/coverage.html",
-        coverage=service.list_coverage(loc),
-        positions=list_positions(),
-        days=service.DAYS,
-    )
+    return redirect(url_for("settings.settings_home") + "#coverage")
 
 
 @bp.route("/coverage", methods=["POST"])
@@ -78,7 +74,7 @@ def coverage():
 def coverage_create():
     service.create_coverage(default_location_id(), request.form)
     flash("Coverage requirement added.", "info")
-    return redirect(url_for("settings.coverage"))
+    return redirect(url_for("settings.settings_home") + "#coverage")
 
 
 @bp.route("/coverage/<coverage_id>/delete", methods=["POST"])
@@ -86,4 +82,4 @@ def coverage_create():
 def coverage_delete(coverage_id):
     service.delete_coverage(coverage_id)
     flash("Coverage requirement removed.", "info")
-    return redirect(url_for("settings.coverage"))
+    return redirect(url_for("settings.settings_home") + "#coverage")

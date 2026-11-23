@@ -44,4 +44,4 @@ def suggest():
 def suggest_apply():
     n = service.apply_suggested_coverage(request.form)
     flash(f"Updated ideal staffing for {n} coverage band(s).", "info")
-    return redirect(url_for("settings.coverage"))
+    return redirect(url_for("settings.settings_home") + "#coverage")

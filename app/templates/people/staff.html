@@ -6,9 +6,46 @@
     <h1>Staff</h1>
     <div class="flex items-center gap-4 text-sm">
       {% if can_see_pay %}<a href="{{ url_for('people.pay') }}" class="text-indigo-600 hover:underline">Pay</a>{% endif %}
-      <a href="{{ url_for('people.positions_list') }}" class="text-indigo-600 hover:underline">Positions &rarr;</a>
+      <a href="{{ url_for('settings.settings_home') }}#positions" class="text-indigo-600 hover:underline">Positions &rarr;</a>
     </div>
   </div>
+
+  {% set sched_people = employees | selectattr('active') | selectattr('role', 'in', ['staff', 'manager']) | list %}
+  {% set ns = namespace(done=0) %}
+  {% for e in sched_people %}{% if e.id|string in submitted %}{% set ns.done = ns.done + 1 %}{% endif %}{% endfor %}
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm">
+    <span class="font-medium text-slate-900">Availability for the week of {{ avail_week.strftime('%b') }} {{ avail_week.day }}:</span>
+    <span class="{{ 'text-green-700' if ns.done == sched_people|length else 'text-amber-700' }}">{{ ns.done }} of {{ sched_people|length }} submitted</span>
+    {% if app_settings.submission_deadline_dow is not none %}
+    <span class="text-slate-400">· due {{ day_labels[app_settings.submission_deadline_dow] }}{% if app_settings.submission_deadline_time %} {{ app_settings.submission_deadline_time.strftime('%-I:%M %p') }}{% endif %}</span>
+    {% endif %}
+  </div>
+
+  {% if pending %}
+  <div id="time-off" class="rounded-lg border border-gold/40 bg-indigo-50 p-4 space-y-2">
+    <h2 class="font-display text-base text-slate-900">Time-off requests ({{ pending|length }})</h2>
+    <div class="divide-y divide-gold/20">
+      {% for t in pending %}
+      <div class="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+        <div class="min-w-0">
+          <div class="font-medium text-slate-900">{{ t.name }}</div>
+          <div class="text-xs text-slate-500">{{ t.start_datetime.strftime('%a %b') }} {{ t.start_datetime.day }}, {{ t.start_datetime.strftime('%-I:%M %p') }} &ndash; {{ t.end_datetime.strftime('%a %b') }} {{ t.end_datetime.day }}, {{ t.end_datetime.strftime('%-I:%M %p') }}{% if t.reason %} · {{ t.reason }}{% endif %}</div>
+        </div>
+        <div class="flex gap-2">
+          <form method="post" action="{{ url_for('availability.deny_time_off', time_off_id=t.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50">Deny</button>
+          </form>
+          <form method="post" action="{{ url_for('availability.approve_time_off', time_off_id=t.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <button class="btn-gold py-1.5">Approve</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Add staff -->
   <details class="rounded-lg border border-slate-200 bg-white p-4">
@@ -54,6 +91,7 @@
           <div class="font-medium text-slate-900">{{ e.name }}
             {% if e.role in ('owner', 'admin', 'manager') %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ e.role }}</span>{% endif %}
             {% if not e.active %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">inactive</span>{% endif %}
+            {% if e.active and e.role in ('staff', 'manager') %}{% if e.id|string in submitted %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">submitted</span>{% else %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">not submitted</span>{% endif %}{% endif %}
           </div>
           <div class="text-xs text-slate-400 truncate">{{ e.email }}</div>
         </div>
@@ -107,6 +145,7 @@
             <div class="font-medium">{{ e.name }}
               {% if e.role in ('owner', 'admin', 'manager') %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">{{ e.role }}</span>{% endif %}
               {% if not e.active %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">inactive</span>{% endif %}
+              {% if e.active and e.role in ('staff', 'manager') %}{% if e.id|string in submitted %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">submitted</span>{% else %}<span class="ml-1 text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap">not submitted</span>{% endif %}{% endif %}
             </div>
             <div class="text-xs text-slate-400">{{ e.email }}</div>
           </td>
