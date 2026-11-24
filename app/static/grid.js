@@ -5,7 +5,7 @@
   var grid = document.getElementById("avail-grid");
   if (!grid) return;
   var hidden = document.getElementById("grid_json");
-  var COLORS = { available: "#EBD5B3", preferred: "#BC8D53" };  // brand gold, light and full
+  var COLORS = { available: "#6E5634", preferred: "#BC8D53" };  // brand gold, dim and full (dark theme)
   var brush = "available";
   var painting = false;
 

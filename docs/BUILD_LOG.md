@@ -343,3 +343,11 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - New reader: zxing-cpp through barcode-detector@3.2.3 (the phone's own reader where it has one, e.g. Android Chrome). Used for the live camera (high resolution, continuous focus, slight zoom so the camera can focus) and for photos (full resolution). html5-qrcode removed. The service worker caches the reader for offline use.
 - The barcode photo button now lets you take a photo or pick one from the library (it used to force the camera).
 - ios-tests/: an Xcode UI test (XCTest) that drives Safari on the iPhone Simulator: count page → Scan barcode → photo of the barcode → picks a generated Diet Coke UPC-E photo → expects "Read barcode 049000006582". Run with ios-tests/run.sh (Safari on the Simulator must be signed in to the site). Passed; the photo was decoded on the phone, without the AI. The live camera can't be tested on the Simulator (no camera).
+
+## Step 11: Luxor's own look, instead of a generic app look
+
+- Why: the app read as AI-made: cream background with soft white cards, a grid of stat tiles, tiny spaced-out gold labels above headings, "See report →" links, and three-part tagline sentences.
+- Now it follows luxorcafee.com: black (#0D0D0D) page, charcoal (#1A1A1A) cards, one gold (#BC8D53, dark text on gold buttons like the site's "Order online"), Prata headings, the phone's own font, 10px corners, no shadows. Done in the base layout by remapping Tailwind's slate/indigo/green/red/amber scales for a dark page, so every screen follows; the header and menus were adjusted for the flipped greys. Availability grid and offline page recolored to match.
+- Home is rebuilt around what needs attention today ("Tuesday, Nov 24 / 2 things need you", then one row each: open shifts, swaps to approve, time-off requests, items to reorder, people missing availability) plus four shortcuts. Staff get the same layout with their own shortcuts.
+- Wording: removed the small uppercase labels and text arrows, shortened intro lines on Promotions, Count, Reorder, Variance, Recipes, Swaps and View as.
+- Checked at phone and desktop size and on the iPhone Simulator; 142 tests pass.

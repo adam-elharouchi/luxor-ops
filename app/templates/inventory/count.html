@@ -9,7 +9,7 @@
      data-barcode-photo-url="{{ url_for('inventory.barcode_photo') }}" data-new-item-url="{{ url_for('inventory.barcode_new_item') }}">
   <div class="flex items-center justify-between">
     <h1>Stock count</h1>
-    <a href="{{ url_for('inventory.delivery') }}" class="text-sm text-indigo-600 hover:underline">Log a delivery &rarr;</a>
+    <a href="{{ url_for('inventory.delivery') }}" class="text-sm text-indigo-600 hover:underline">Log a delivery</a>
   </div>
 
   {% if recorded %}
@@ -34,7 +34,7 @@
   </div>
   <div id="photo-status" class="hidden rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm"></div>
 
-  <p class="text-sm text-slate-500">Enter what's on hand; leave blank to skip. The grey number is the current estimate. Works without signal too: counts are saved on your phone and sent when you're back online.</p>
+  <p class="text-sm text-slate-500">Type what's on the shelf, skip what you didn't count. Works without signal.</p>
 
   <form method="post" action="{{ url_for('inventory.count_submit') }}" id="count-form" class="space-y-5">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

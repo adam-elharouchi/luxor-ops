@@ -4,13 +4,13 @@
 <div class="space-y-5">
   <h1>Menu &amp; recipes</h1>
   <a href="{{ url_for('inventory.ingredients') }}" class="text-sm text-slate-500 hover:underline">&larr; Inventory</a>
-  <p class="text-sm text-slate-500">Each menu item maps to its ingredients, so Clover sales draw down stock automatically.</p>
+  <p class="text-sm text-slate-500">What goes into each item, so every sale takes it off the stock.</p>
 
   <div class="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
     {% for m in menu_items %}
     <a href="{{ url_for('inventory.recipe_edit', menu_item_id=m.id) }}" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-slate-50">
       <span class="font-medium">{{ m.name }}{% if not m.active %} <span class="ml-1 text-xs font-normal text-slate-400">(off the menu)</span>{% endif %}</span>
-      <span class="text-slate-400">${{ '%.2f'|format(m.price_cents / 100) }} &rarr;</span>
+      <span class="text-slate-400">${{ '%.2f'|format(m.price_cents / 100) }}</span>
     </a>
     {% else %}
     <div class="px-4 py-3 text-sm text-slate-400">No menu items yet.</div>

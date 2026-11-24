@@ -3,9 +3,9 @@
 {% block content %}
 <style>
   #avail-grid table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-  #avail-grid th { font-size: 11px; color: #94a3b8; font-weight: 500; padding-bottom: 4px; }
-  #avail-grid td.time { font-size: 10px; color: #94a3b8; width: 34px; text-align: right; padding-right: 4px; vertical-align: top; }
-  #avail-grid td.slot { height: 20px; border: 1px solid #e2e8f0; cursor: pointer; touch-action: none; }
+  #avail-grid th { font-size: 11px; color: #948C84; font-weight: 500; padding-bottom: 4px; }
+  #avail-grid td.time { font-size: 10px; color: #7A726A; width: 34px; text-align: right; padding-right: 4px; vertical-align: top; }
+  #avail-grid td.slot { height: 20px; border: 1px solid #2A2724; cursor: pointer; touch-action: none; }
   #avail-grid { -webkit-user-select: none; user-select: none; }
 </style>
 
@@ -36,8 +36,8 @@
     <!-- Brush toolbar -->
     <div class="flex items-center gap-2 text-sm">
       <span class="text-slate-500">Paint:</span>
-      <button type="button" data-brush="available" class="rounded px-3 py-1 border border-slate-300" style="background:#EBD5B3">Available</button>
-      <button type="button" data-brush="preferred" class="rounded px-3 py-1 border border-slate-300" style="background:#BC8D53">Preferred</button>
+      <button type="button" data-brush="available" class="rounded px-3 py-1 border border-slate-300" style="background:#6E5634;color:#F5F2EE">Available</button>
+      <button type="button" data-brush="preferred" class="rounded px-3 py-1 border border-slate-300" style="background:#BC8D53;color:#1A1A1A">Preferred</button>
       <button type="button" data-brush="clear" class="rounded px-3 py-1 border border-slate-300 bg-white">Clear</button>
     </div>
 
@@ -83,5 +83,5 @@
   </form>
 </div>
 
-<script src="{{ url_for('static', filename='grid.js') }}"></script>
+<script src="{{ url_for('static', filename='grid.js') }}?v=2"></script>
 {% endblock %}

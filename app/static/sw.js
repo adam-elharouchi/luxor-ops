@@ -3,7 +3,7 @@
 // - Keeps the stock-count page available with no signal; counts made offline are
 //   queued by the page itself and sent when the phone is back online.
 // - Every other signed-in page always comes from the server and is never stored.
-const VERSION = "luxor-ops-v4";
+const VERSION = "luxor-ops-v5";
 const SHELL = [
   "/offline",
   "/static/img/luxor-logo.png",

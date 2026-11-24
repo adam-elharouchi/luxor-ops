@@ -107,9 +107,22 @@ def _owner_metrics(loc):
 @bp.route("/")
 @login_required
 def index():
+    from datetime import date
     user = current_user()
     if user["role"] in ("owner", "admin", "manager"):
-        return render_template("index.html", m=_owner_metrics(people.default_location_id()))
+        from ..availability import service as av
+        from ..scheduling import offers
+        loc = people.default_location_id()
+        m = _owner_metrics(loc)
+        m.update(
+            swaps=len(offers.offers_for_review()["waiting"]),
+            time_off=len(av.list_pending_time_off(loc)),
+            missing_avail=len({str(r["id"]) for r in db.query(
+                "select id from employees where active and role in ('staff', 'manager') and location_id=%s::uuid",
+                (loc,))} - av.submitted_ids(next_monday())),
+            today=date.today(),
+        )
+        return render_template("index.html", m=m)
     profile = people.get_employee(user["employee_id"]) or {}
     profile = {k: v for k, v in profile.items() if k != "hourly_rate"}  # pay is owner-only
-    return render_template("index.html", profile=profile or None)
+    return render_template("index.html", profile=profile or None, today=date.today())

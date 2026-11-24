@@ -5,11 +5,11 @@
 <div class="max-w-2xl space-y-5">
   <div>
     <h1>Shift offers</h1>
-    <p class="text-sm text-slate-500 mt-1">When someone can't work a shift and a coworker takes it, it waits here for you. Approving moves the shift and tells them both.</p>
+    <p class="text-sm text-slate-500 mt-1">Approving moves the shift and lets them both know.</p>
   </div>
 
   <div class="space-y-2">
-    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Waiting for you ({{ waiting|length }})</h2>
+    <h2 class="font-display text-lg text-slate-900">Waiting for you ({{ waiting|length }})</h2>
     {% for o in waiting %}
     <div class="card px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -34,7 +34,7 @@
   </div>
 
   <div class="space-y-2">
-    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Offered, nobody's taken it yet ({{ open|length }})</h2>
+    <h2 class="font-display text-lg text-slate-900">Offered, nobody's taken it yet ({{ open|length }})</h2>
     {% for o in open %}
     <div class="card px-4 py-3 text-sm">
       <div class="font-medium">{{ when(o) }}</div>
@@ -47,7 +47,7 @@
 
   {% if recent %}
   <div class="space-y-2">
-    <h2 class="text-[11px] uppercase tracking-[0.14em] text-slate-500">Recently decided</h2>
+    <h2 class="font-display text-lg text-slate-900">Recently decided</h2>
     <div class="card divide-y divide-slate-100">
       {% for o in recent %}
       <div class="px-4 py-2.5 text-sm flex justify-between gap-3">

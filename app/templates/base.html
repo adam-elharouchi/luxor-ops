@@ -14,34 +14,39 @@
   <title>{% block title %}Luxor Ops{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Prata&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Prata&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <script>
-    // Luxor Cafe brand (luxorcafee.com): near-black, charcoal, gold #BC8D53, Prata
-    // headings. Templates use Tailwind's `indigo` for accents and `slate` for
-    // neutrals, so those two scales are remapped here to the brand's gold and
-    // warm greys; every screen picks up the theme without per-page changes.
+    // Luxor Cafe's own look (luxorcafee.com): black and charcoal, one warm gold
+    // (#BC8D53), Prata for headings, the phone's own font for everything else.
+    // Templates use Tailwind's `slate` for neutrals and `indigo` for accents; both
+    // are remapped here for a dark page (slate-900 is now the lightest text,
+    // slate-200 a dark border), so every screen follows without per-page changes.
     tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
-            sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+            sans: ["-apple-system", "BlinkMacSystemFont", "system-ui", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
             display: ["Prata", "Georgia", "serif"],
           },
           colors: {
             indigo: {
-              50: "#FBF6EF", 100: "#F5EAD9", 200: "#EBD5B3", 300: "#DDBB8A", 400: "#CDA36B",
-              500: "#BC8D53", 600: "#8F6838", 700: "#74532C", 800: "#5A4123", 900: "#42301B",
+              50: "#211A12", 100: "#2B2217", 200: "#4A3A24", 300: "#6E5634", 400: "#A57A43",
+              500: "#BC8D53", 600: "#BC8D53", 700: "#D0A46A", 800: "#E0BE8E", 900: "#EBD5B3",
             },
             slate: {
-              50: "#FAF8F5", 100: "#F3EFE9", 200: "#E7E1D8", 300: "#D3CABD", 400: "#8C8276",
-              500: "#6F665B", 600: "#574F46", 700: "#403A33", 800: "#26221E", 900: "#171412",
+              50: "#141312", 100: "#1E1C1A", 200: "#2A2724", 300: "#3A3632", 400: "#7A726A",
+              500: "#948C84", 600: "#ABA49D", 700: "#C9C3BC", 800: "#E2DDD7", 900: "#F5F2EE",
             },
+            green: { 50: "#0F1A13", 100: "#142619", 200: "#1F3A26", 300: "#2E5A3A", 600: "#5FB27A", 700: "#7CC795", 800: "#9AD8AE", 900: "#BDE8C9" },
+            red: { 50: "#1E1111", 100: "#2A1414", 200: "#4A2020", 300: "#6B2C2C", 600: "#E07A70", 700: "#EB8E85", 800: "#F2A9A2", 900: "#F7C5C0" },
+            amber: { 50: "#1E1709", 100: "#2A200C", 200: "#4A3814", 300: "#6E5320", 600: "#E0A548", 700: "#EBB560", 800: "#F2C985", 900: "#F7DCAA" },
+            blue: { 100: "#13202E", 700: "#8DB8E8" },
             gold: { DEFAULT: "#BC8D53", dark: "#A57A43", light: "#D9BC93" },
             ink: { DEFAULT: "#0D0D0D", 2: "#1A1A1A", 3: "#2A2826" },
-            cream: "#F6F2EB",
+            cream: "#0D0D0D",
           },
-          boxShadow: { card: "0 1px 2px rgba(23,20,18,.04), 0 1px 3px rgba(23,20,18,.06)" },
+          boxShadow: { card: "none" },
         },
       },
     };
@@ -50,22 +55,26 @@
     @layer base {
       h1 { @apply font-display text-[1.65rem] leading-tight text-slate-900 font-normal; }
       a, button, summary { @apply transition-colors; }
-      :focus-visible { @apply outline-none ring-2 ring-gold/60 ring-offset-1 ring-offset-cream rounded-md; }
+      :focus-visible { @apply outline-none ring-2 ring-gold/70 ring-offset-1 ring-offset-cream rounded-md; }
       input[type=text], input[type=email], input[type=number], input[type=password], input[type=time],
       input[type=date], input[type=datetime-local], input:not([type]), select, textarea {
         @apply bg-white focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none;
       }
       input[type=checkbox] { accent-color: #BC8D53; }
-      table thead th { @apply text-[11px] uppercase tracking-wider; }
+      table thead th { @apply text-xs font-normal text-slate-500; }
     }
     @layer components {
-      .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
-      .btn-gold { @apply inline-flex items-center justify-center rounded-lg bg-gold px-4 py-2 text-sm font-medium text-ink-2 hover:bg-gold-dark; }
-      .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.14em] text-gold-dark; }
+      .card { @apply rounded-[10px] border border-slate-200 bg-ink-2; }
+      .btn-gold { @apply inline-flex items-center justify-center rounded-[10px] bg-gold px-4 py-2 text-sm font-medium text-ink-2 hover:bg-gold-light; }
     }
-    /* Existing pages draw cards as `rounded-lg border border-slate-200 bg-white`;
-       give those the same soft lift as .card. */
-    .rounded-lg.border.bg-white { box-shadow: 0 1px 2px rgba(23,20,18,.04), 0 1px 3px rgba(23,20,18,.06); border-radius: .75rem; }
+    /* Cards and fields are charcoal on the black page (templates say bg-white). */
+    .bg-white { background-color: #1A1A1A !important; }
+    .rounded-lg.border.bg-white { border-radius: 10px; }
+    /* Gold buttons take dark text, like the cafe's "Order online". */
+    .bg-indigo-600.text-white, .bg-indigo-700.text-white, .bg-gold.text-white { color: #1A1A1A !important; }
+    ::placeholder { color: #6A635C; }
+    input[type=time], input[type=date], input[type=datetime-local] { color-scheme: dark; }
+    html { color-scheme: dark; }
     /* "+ Add …" toggles already carry their own "+"; hide the browser's triangle. */
     summary { list-style: none; }
     summary::-webkit-details-marker { display: none; }
@@ -85,34 +94,34 @@
     {%- endif -%}
   {%- endmacro %}
 
-  <header class="bg-ink text-slate-200 sticky top-0 z-30 border-b border-white/5" style="padding-top: env(safe-area-inset-top)">
+  <header class="bg-ink text-slate-800 sticky top-0 z-30 border-b border-white/[0.07]" style="padding-top: env(safe-area-inset-top)">
     <div class="max-w-5xl mx-auto px-4 h-14 flex items-center gap-4">
       <a href="{{ url_for('main.index') }}" class="flex items-center gap-2.5 shrink-0" aria-label="Luxor Ops home">
         <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="109" height="32" class="h-8 w-auto">
-        <span class="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400 border-l border-white/15 pl-2.5">Ops</span>
+        <span class="font-display text-[15px] text-slate-600 border-l border-white/15 pl-2.5">Ops</span>
       </a>
 
       {% if current_user %}
       {# ---- desktop: a few items, related pages in short dropdowns ---- #}
       <nav class="hidden lg:flex items-center gap-1 text-sm ml-4" aria-label="Main">
         {% for l in menu.links %}
-          <a href="{{ l.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if l.active else 'text-slate-300 hover:text-white' }}" {% if l.active %}aria-current="page"{% endif %}>{{ l.label }}</a>
+          <a href="{{ l.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if l.active else 'text-slate-700 hover:text-white' }}" {% if l.active %}aria-current="page"{% endif %}>{{ l.label }}</a>
         {% endfor %}
         {% for g in menu.groups %}
           {% if g.children %}
           <details class="nav-dd relative">
-            <summary class="flex items-center gap-1 px-3 py-2 rounded-md cursor-pointer select-none {{ 'text-gold' if g.active else 'text-slate-300 hover:text-white' }}">
+            <summary class="flex items-center gap-1 px-3 py-2 rounded-md cursor-pointer select-none {{ 'text-gold' if g.active else 'text-slate-700 hover:text-white' }}">
               {{ g.label }}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="opacity-60"><path d="M6 9l6 6 6-6"/></svg>
             </summary>
             <div class="absolute left-0 mt-1 w-56 rounded-lg border border-white/10 bg-ink-2 py-1.5 shadow-xl">
               {% for i in g.children %}
-              <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-300 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
+              <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-700 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
               {% endfor %}
             </div>
           </details>
           {% else %}
-          <a href="{{ g.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if g.active else 'text-slate-300 hover:text-white' }}">{{ g.label }}</a>
+          <a href="{{ g.url }}" class="px-3 py-2 rounded-md {{ 'text-gold' if g.active else 'text-slate-700 hover:text-white' }}">{{ g.label }}</a>
           {% endif %}
         {% endfor %}
       </nav>
@@ -125,25 +134,25 @@
       <details class="nav-dd relative hidden lg:block">
         <summary class="flex items-center gap-2 cursor-pointer select-none rounded-full py-1 pl-1 pr-2.5 hover:bg-white/[0.05]">
           <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gold/15 text-gold text-xs font-semibold">{{ (current_user.name or '?')[:1] }}</span>
-          <span class="text-sm text-slate-300">{{ (current_user.name or '').split()[0] }}</span>
+          <span class="text-sm text-slate-700">{{ (current_user.name or '').split()[0] }}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="opacity-60"><path d="M6 9l6 6 6-6"/></svg>
         </summary>
         <div class="absolute right-0 mt-1 w-60 rounded-lg border border-white/10 bg-ink-2 py-1.5 shadow-xl text-sm">
           <div class="px-4 py-2 border-b border-white/5 mb-1">
             <div class="text-white truncate">{{ current_user.name }}</div>
-            <div class="text-[11px] uppercase tracking-wider text-gold">{{ role }}</div>
+            <div class="text-xs text-gold capitalize">{{ role }}</div>
           </div>
           {% for i in menu.account %}
-          <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-300 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
+          <a href="{{ i.url }}" class="block px-4 py-2 {{ 'text-gold' if i.active else 'text-slate-700 hover:bg-white/[0.05] hover:text-white' }}">{{ i.label }}</a>
           {% endfor %}
           <form method="post" action="{{ url_for('auth.logout') }}" class="border-t border-white/5 mt-1 pt-1">
             <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <button class="w-full text-left px-4 py-2 text-slate-400 hover:bg-white/[0.05] hover:text-white">Sign out</button>
+            <button class="w-full text-left px-4 py-2 text-slate-500 hover:bg-white/[0.05] hover:text-white">Sign out</button>
           </form>
         </div>
       </details>
 
-      <button type="button" id="nav-toggle" class="lg:hidden -mr-2 p-2 text-slate-300 hover:text-white" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+      <button type="button" id="nav-toggle" class="lg:hidden -mr-2 p-2 text-slate-700 hover:text-white" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       {% endif %}
@@ -154,27 +163,27 @@
     <div id="mobile-nav" class="lg:hidden hidden border-t border-white/5 bg-ink-2 max-h-[75vh] overflow-y-auto">
       <nav class="max-w-5xl mx-auto px-4 py-3 text-[15px]" aria-label="Main">
         {% for l in menu.links %}
-          <a href="{{ l.url }}" class="block py-2.5 {{ 'text-gold' if l.active else 'text-slate-200' }}">{{ l.label }}</a>
+          <a href="{{ l.url }}" class="block py-2.5 {{ 'text-gold' if l.active else 'text-slate-800' }}">{{ l.label }}</a>
         {% endfor %}
         {% for g in menu.groups %}
           {% if g.children %}
-          <div class="mt-3 mb-1 text-[11px] uppercase tracking-[0.14em] text-slate-500">{{ g.label }}</div>
+          <div class="mt-4 mb-1 font-display text-[15px] text-gold">{{ g.label }}</div>
           {% for i in g.children %}
-          <a href="{{ i.url }}" class="block py-2.5 pl-1 {{ 'text-gold' if i.active else 'text-slate-200' }}">{{ i.label }}</a>
+          <a href="{{ i.url }}" class="block py-2.5 pl-1 {{ 'text-gold' if i.active else 'text-slate-800' }}">{{ i.label }}</a>
           {% endfor %}
           {% else %}
-          <a href="{{ g.url }}" class="block mt-2 py-2.5 {{ 'text-gold' if g.active else 'text-slate-200' }}">{{ g.label }}</a>
+          <a href="{{ g.url }}" class="block mt-2 py-2.5 {{ 'text-gold' if g.active else 'text-slate-800' }}">{{ g.label }}</a>
           {% endif %}
         {% endfor %}
         <div class="mt-3 pt-3 border-t border-white/5">
           {% for i in menu.account %}
-          <a href="{{ i.url }}" class="block py-2.5 {{ 'text-gold' if i.active else 'text-slate-300' }}">{{ i.label }}</a>
+          <a href="{{ i.url }}" class="block py-2.5 {{ 'text-gold' if i.active else 'text-slate-700' }}">{{ i.label }}</a>
           {% endfor %}
           <div class="flex items-center justify-between py-3">
-            <span class="text-slate-400 text-sm">{{ current_user.name }} · {{ role }}</span>
+            <span class="text-slate-500 text-sm">{{ current_user.name }} · {{ role }}</span>
             <form method="post" action="{{ url_for('auth.logout') }}">
               <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-              <button class="text-slate-200">Sign out</button>
+              <button class="text-slate-800">Sign out</button>
             </form>
           </div>
         </div>
@@ -188,7 +197,7 @@
   <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-ink/95 backdrop-blur border-t border-white/10" style="padding-bottom: env(safe-area-inset-bottom)" aria-label="Quick">
     <div class="grid grid-cols-{{ menu.tabs|length }} max-w-md mx-auto">
       {% for t in menu.tabs %}
-      <a href="{{ t.url }}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] {{ 'text-gold' if t.active else 'text-slate-400' }}" {% if t.active %}aria-current="page"{% endif %}>
+      <a href="{{ t.url }}" class="flex flex-col items-center gap-0.5 py-2 text-[11px] {{ 'text-gold' if t.active else 'text-slate-500' }}" {% if t.active %}aria-current="page"{% endif %}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{{ icon(t.icon) }}</svg>
         {{ t.label }}
       </a>
@@ -213,7 +222,7 @@
     {% if messages %}
     <div class="max-w-5xl w-full mx-auto px-4 pt-5 space-y-2">
       {% for category, msg in messages %}
-      <div class="rounded-lg px-4 py-2.5 text-sm border {{ 'bg-red-50 text-red-800 border-red-200' if category == 'error' else 'bg-white text-slate-700 border-slate-200 border-l-4 border-l-gold' }}" role="status">{{ msg }}</div>
+      <div class="rounded-[10px] px-4 py-3 text-sm {{ 'bg-red-50 text-red-800' if category == 'error' else 'bg-ink-2 text-slate-800' }}" role="status">{{ msg }}</div>
       {% endfor %}
     </div>
     {% endif %}
@@ -221,7 +230,7 @@
 
   <main class="max-w-5xl w-full mx-auto px-4 py-7 flex-1">
     {% if current_user and request.endpoint == 'main.index' %}
-    <div id="alerts-card" class="hidden mb-6 rounded-lg border border-gold/40 bg-indigo-50 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3" data-csrf="{{ csrf_token() }}">
+    <div id="alerts-card" class="hidden mb-6 rounded-[10px] bg-ink-2 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3" data-csrf="{{ csrf_token() }}">
       <span data-msg class="text-slate-700 flex-1 min-w-[12rem]"></span>
       <button type="button" class="btn-gold hidden">Turn on alerts</button>
     </div>
@@ -230,9 +239,9 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="max-w-5xl w-full mx-auto px-4 py-6 text-xs text-slate-400 flex items-center justify-between">
-    <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="82" height="24" class="h-6 w-auto opacity-80">
-    <span>Cambridge, MA</span>
+  <footer class="max-w-5xl w-full mx-auto px-4 py-8 text-xs text-slate-400 flex items-center justify-between">
+    <img src="{{ url_for('static', filename='img/luxor-logo.png') }}" alt="Luxor Cafe" width="82" height="24" class="h-6 w-auto opacity-60">
+    <span>148 Mt Auburn St, Cambridge</span>
   </footer>
 
   <script>

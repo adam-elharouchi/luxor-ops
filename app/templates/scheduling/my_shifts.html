@@ -13,8 +13,8 @@
 
   {% if up_for_grabs %}
   <a href="{{ url_for('scheduling.offers_mine') }}" class="flex items-center justify-between rounded-lg border border-gold/40 bg-indigo-50 px-4 py-3 text-sm">
-    <span><b>{{ up_for_grabs }}</b> shift{{ 's' if up_for_grabs != 1 }} up for grabs that you could take</span>
-    <span class="text-indigo-700">See &rarr;</span>
+    <span><b>{{ up_for_grabs }}</b> shift{{ 's' if up_for_grabs != 1 }} you could pick up</span>
+    <span class="text-indigo-700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
   </a>
   {% endif %}
 

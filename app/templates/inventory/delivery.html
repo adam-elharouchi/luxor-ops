@@ -4,7 +4,7 @@
 <div class="max-w-lg mx-auto space-y-4">
   <div class="flex items-center justify-between">
     <h1>Log a delivery</h1>
-    <a href="{{ url_for('inventory.count') }}" class="text-sm text-indigo-600 hover:underline">Stock count &rarr;</a>
+    <a href="{{ url_for('inventory.count') }}" class="text-sm text-indigo-600 hover:underline">Stock count</a>
   </div>
 
   <form method="post" action="{{ url_for('inventory.delivery_submit') }}"

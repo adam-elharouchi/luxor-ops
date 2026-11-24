@@ -184,8 +184,8 @@
 
   {% if offers_waiting %}
   <a href="{{ url_for('scheduling.offers_review') }}" class="flex items-center justify-between rounded-lg border border-gold/40 bg-indigo-50 px-4 py-3 text-sm">
-    <span><b>{{ offers_waiting }}</b> shift swap{{ 's' if offers_waiting != 1 }} waiting for your approval</span>
-    <span class="text-indigo-700">Review &rarr;</span>
+    <span><b>{{ offers_waiting }}</b> swap{{ 's' if offers_waiting != 1 }} waiting for your OK</span>
+    <span class="text-indigo-700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
   </a>
   {% endif %}
 
