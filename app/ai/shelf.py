@@ -1,5 +1,6 @@
 """Count from a photo: the model looks at a shelf photo and estimates how much
-of each known ingredient it can see. These are suggestions for the person
+of each known ingredient it can see, and counts things that aren't on the list
+so they can be added. These are suggestions for the person
 counting to check; nothing is saved until they submit the count."""
 from __future__ import annotations
 
@@ -16,7 +17,9 @@ SYSTEM = (
     "estimate from visible package sizes, and say what you assumed). "
     'Return ONLY JSON: {"items": [{"name": "<exact name from the list>", "qty": <number>, '
     '"confidence": "high" | "medium" | "low", "note": "<short, e.g. 3 gallon jugs of 128 oz>"}], '
-    '"unrecognised": ["<things you see that are not on the list>"]}. No markdown.'
+    '"unrecognised": [{"name": "<short name for something you see that is NOT on the list, e.g. Coke 12 oz can>", '
+    '"qty": <how many you can count>, "unit": "each" | "oz" | "g", "note": "<short>"}]}. '
+    "Count things that aren't on the list too, so the worker can add them. No markdown."
 )
 
 
@@ -33,7 +36,7 @@ def parse(text: Optional[str], ingredients: list) -> Optional[dict]:
     except (ValueError, json.JSONDecodeError):
         return None
     by_name = {i["name"].lower(): i for i in ingredients}
-    items = []
+    items, unrec = [], []
     for it in data.get("items") or []:
         if not isinstance(it, dict):
             continue
@@ -42,12 +45,35 @@ def parse(text: Optional[str], ingredients: list) -> Optional[dict]:
             qty = round(float(it.get("qty")), 1)
         except (TypeError, ValueError):
             continue
-        if ing and qty >= 0:
-            items.append({"ingredient_id": str(ing["id"]), "name": ing["name"], "unit": ing["unit"], "qty": qty,
-                          "confidence": it.get("confidence") if it.get("confidence") in ("high", "medium", "low") else "low",
-                          "note": str(it.get("note") or "")[:120]})
-    unrec = [str(u)[:60] for u in (data.get("unrecognised") or []) if u][:8]
-    return {"items": items, "unrecognised": unrec}
+        if qty < 0:
+            continue
+        if not ing:                         # named something that isn't on the list: offer to add it
+            unrec.append(_unlisted(it))
+            continue
+        items.append({"ingredient_id": str(ing["id"]), "name": ing["name"], "unit": ing["unit"], "qty": qty,
+                      "confidence": it.get("confidence") if it.get("confidence") in ("high", "medium", "low") else "low",
+                      "note": str(it.get("note") or "")[:120]})
+    for u in data.get("unrecognised") or []:
+        u = _unlisted(u if isinstance(u, dict) else {"name": u})
+        if u["name"] and u["name"].lower() not in by_name:
+            unrec.append(u)
+    seen, out = set(), []
+    for u in unrec:
+        if u["name"] and u["name"].lower() not in seen:
+            seen.add(u["name"].lower()); out.append(u)
+    return {"items": items, "unrecognised": out[:8]}
+
+
+def _unlisted(it: dict) -> dict:
+    """Something in the photo that isn't on the stock list, with a count if the model gave one."""
+    try:
+        qty = round(float(it.get("qty")), 1)
+        qty = qty if qty >= 0 else None
+    except (TypeError, ValueError):
+        qty = None
+    unit = it.get("unit") if it.get("unit") in ("each", "oz", "g") else "each"
+    return {"name": str(it.get("name") or "").strip()[:60], "qty": qty, "unit": unit,
+            "note": str(it.get("note") or "")[:120]}
 
 
 def estimate(image: bytes, mime: str, ingredients: list, employee_id=None) -> Optional[dict]:

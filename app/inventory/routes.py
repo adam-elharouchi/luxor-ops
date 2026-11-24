@@ -258,12 +258,15 @@ def barcode_photo():
 @bp.route("/inventory/barcode/new", methods=["POST"])
 @login_required
 def barcode_new_item():
-    """Anyone counting can add a scanned item that isn't on the list yet."""
+    """Anyone counting can add an item that isn't on the list yet, from a scan
+    (with its barcode) or from a shelf photo (no barcode)."""
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
-    code = service.clean_barcode(data.get("barcode"))
-    if not name or not code:
+    code = service.clean_barcode(data.get("barcode")) if data.get("barcode") else None
+    if not name:
         return jsonify(error="Give the item a name."), 400
+    if data.get("barcode") and not code:
+        return jsonify(error="That barcode doesn't look right."), 400
     unit = data.get("unit") if data.get("unit") in UNITS else "each"
     item = service.add_scanned_item(default_location_id(), name, unit, data.get("storage_area"), code)
     return jsonify(id=str(item["id"]), name=item["name"], unit=item["unit"],

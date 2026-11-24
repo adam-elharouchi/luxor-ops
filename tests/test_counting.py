@@ -89,9 +89,41 @@ def test_shelf_photo_fills_suggestions(client, app, world, monkeypatch):
     d = r.get_json()
     assert r.status_code == 200
     assert [i["name"] for i in d["items"]] == ["Temp Count Oat Milk"] and d["items"][0]["qty"] == 5
-    assert d["unrecognised"] == ["paper cups"]
+    assert d["unrecognised"] == [
+        {"name": "Something Else", "qty": 2, "unit": "each", "note": ""},
+        {"name": "paper cups", "qty": None, "unit": "each", "note": ""}]
     with app.app_context():
         assert not db.query("select 1 from stock_counts where ingredient_id=%s::uuid", (world["oat"],))  # nothing saved
+
+
+def test_shelf_photo_counts_things_not_on_the_list(client, app, world, monkeypatch):
+    app.config.update(GEMINI_API_KEY="test-key")
+    monkeypatch.setattr(ai_client, "_complete_image", lambda s, u, img, mime, m: json.dumps({
+        "items": [],
+        "unrecognised": [{"name": "Sprite 12 oz can", "qty": 9, "unit": "each", "note": "one row of 9"},
+                         {"name": "Temp Count Beans", "qty": 3},      # on the list after all: not offered
+                         {"name": "Mystery jar", "qty": -1, "unit": "litres"}]}))
+    monkeypatch.setattr(ai_client, "_log", lambda *a, **k: None)
+    csrf = sign_in(client, app, world["staff"])
+    d = client.post("/inventory/count/photo", headers={"X-CSRFToken": csrf},
+                    data={"photo": (io.BytesIO(b"\xff\xd8fakejpeg"), "shelf.jpg", "image/jpeg")},
+                    content_type="multipart/form-data").get_json()
+    assert d["unrecognised"] == [
+        {"name": "Sprite 12 oz can", "qty": 9, "unit": "each", "note": "one row of 9"},
+        {"name": "Mystery jar", "qty": None, "unit": "each", "note": ""}]
+
+
+def test_staff_add_an_item_from_a_photo_without_a_barcode(client, app, world):
+    csrf = sign_in(client, app, world["staff"])
+    r = _json(client, "/inventory/barcode/new", {"name": "Temp Count Sprite Can", "unit": "each", "storage_area": "Fridge"}, csrf)
+    d = r.get_json()
+    assert r.status_code == 200 and not d["existed"] and d["barcode"] is None and d["storage_area"] == "Fridge"
+    again = _json(client, "/inventory/barcode/new", {"name": "temp count sprite can"}, csrf).get_json()
+    assert again["existed"] and again["id"] == d["id"]
+    with app.app_context():
+        row = db.query("select barcode, par_level from ingredients where id=%s::uuid", (d["id"],))[0]
+    assert row["barcode"] is None and float(row["par_level"]) == 0
+    assert _json(client, "/inventory/barcode/new", {"name": "x", "barcode": "!!"}, csrf).status_code == 400
 
 
 def test_photo_rejects_non_images(client, app, world):

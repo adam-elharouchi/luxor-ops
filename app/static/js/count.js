@@ -203,7 +203,7 @@
     }
     var row = document.createElement("div");
     row.className = "count-row rounded-md px-1 py-1";
-    row.dataset.id = item.id; row.dataset.name = item.name; row.dataset.barcode = item.barcode;
+    row.dataset.id = item.id; row.dataset.name = item.name; row.dataset.barcode = item.barcode || "";
     row.innerHTML = '<div class="flex items-center justify-between gap-3"><label class="text-sm flex-1"><span></span> ' +
       '<span class="text-xs text-slate-400"></span> <span class="text-[11px] text-green-700">new</span></label>' +
       '<input type="number" step="0.1" min="0" inputmode="decimal" class="w-28 rounded-md border border-slate-300 px-2 py-2 text-right text-base"></div>' +
@@ -327,6 +327,63 @@
       img.src = url;
     });
   }
+  // Things the photo showed that aren't on the stock list: counted anyway, one tap to add.
+  var unlistedBox = document.getElementById("photo-unlisted");
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function showUnlisted(list) {
+    unlistedBox.innerHTML = "";
+    if (!list.length) { unlistedBox.classList.add("hidden"); return; }
+    unlistedBox.appendChild(el("div", "text-sm font-medium text-slate-900", "In the photo, not on your list"));
+    unlistedBox.appendChild(el("p", "text-xs text-slate-500", "Check the name and count, then add it. It goes on the stock list and into this count."));
+    list.forEach(function (u) {
+      var card = el("div", "unlisted rounded-md border border-slate-200 p-2.5 space-y-2");
+      var name = el("input", "w-full rounded-md border border-slate-300 px-2 py-2 text-base");
+      name.maxLength = 80; name.value = u.name; name.setAttribute("aria-label", "Name");
+      var grid = el("div", "grid grid-cols-3 gap-2");
+      var qty = el("input", "min-w-0 rounded-md border border-slate-300 px-2 py-2 text-base text-right");
+      qty.type = "number"; qty.step = "0.1"; qty.min = "0"; qty.inputMode = "decimal"; qty.placeholder = "How many";
+      qty.setAttribute("aria-label", "Count"); if (u.qty != null) qty.value = u.qty;
+      var unit = el("select", "min-w-0 rounded-md border border-slate-300 px-2 py-2 bg-white text-base text-slate-900");
+      unit.setAttribute("aria-label", "Counted in");
+      ["each", "oz", "g"].forEach(function (v) { var o = el("option", null, v); o.value = v; if (v === u.unit) o.selected = true; unit.appendChild(o); });
+      var area = el("input", "min-w-0 rounded-md border border-slate-300 px-2 py-2 text-base text-slate-900");
+      area.maxLength = 60; area.placeholder = "Kept in"; area.setAttribute("list", "scan-areas"); area.setAttribute("aria-label", "Kept in");
+      grid.appendChild(qty); grid.appendChild(unit); grid.appendChild(area);
+      var row2 = el("div", "flex items-center gap-3");
+      var note = el("span", "flex-1 text-[11px] text-slate-500", u.note || "");
+      var add = el("button", "btn-gold px-4 py-2 text-sm", "Add");
+      add.type = "button";
+      row2.appendChild(note); row2.appendChild(add);
+      card.appendChild(name); card.appendChild(grid); card.appendChild(row2);
+      unlistedBox.appendChild(card);
+      add.addEventListener("click", function () {
+        var n = name.value.trim();
+        if (!n) { name.focus(); return; }
+        if (!navigator.onLine) { note.textContent = "Adding an item needs signal. Try again when you have it."; return; }
+        add.disabled = true; add.textContent = "Adding…";
+        fetch(app.dataset.newItemUrl, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": CSRF },
+          body: JSON.stringify({ name: n, unit: unit.value, storage_area: area.value })
+        }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ""); return d; }); })
+          .then(function (item) {
+            var row = rows.filter(function (r) { return r.dataset.id === item.id; })[0] || addRow(item);
+            if (qty.value !== "") row.querySelector("input").value = qty.value;
+            var pn = row.querySelector(".photo-note");
+            pn.textContent = item.existed ? "Already on the list; count from the photo. Check it." : "Added from the photo. Check the count.";
+            pn.classList.remove("hidden");
+            card.remove();
+            if (!unlistedBox.querySelector(".unlisted")) unlistedBox.classList.add("hidden");
+            row.scrollIntoView({ behavior: "smooth", block: "center" });
+          }).catch(function (err) {
+            note.textContent = err.message || "Couldn't add it (no signal?). Try again.";
+            add.disabled = false; add.textContent = "Add";
+          });
+      });
+    });
+    unlistedBox.classList.remove("hidden");
+  }
+
   document.getElementById("photo-input").addEventListener("change", function () {
     var file = this.files && this.files[0]; this.value = "";
     if (!file) return;
@@ -346,11 +403,14 @@
           n.textContent = "From photo (" + it.confidence + " confidence)" + (it.note ? ": " + it.note : "") + ". Check it.";
           n.classList.remove("hidden");
         });
+        var unl = (d.unrecognised || []).filter(function (u) { return u && u.name; });
         var text = d.items.length
           ? "Filled in " + d.items.length + " item" + (d.items.length === 1 ? "" : "s") + " from the photo. Check each number, fix anything that's off, then Submit."
-          : "Couldn't recognise any items from your list in that photo. Try closer, with labels facing the camera.";
-        if (d.unrecognised && d.unrecognised.length) text += " Also saw, not on your list: " + d.unrecognised.join(", ") + ".";
+          : unl.length ? "Nothing from your list in that photo."
+          : "Couldn't recognise anything in that photo. Try closer, with labels facing the camera.";
+        if (unl.length) text += " It also counted " + unl.length + " thing" + (unl.length === 1 ? "" : "s") + " that " + (unl.length === 1 ? "isn't" : "aren't") + " on your list yet; add " + (unl.length === 1 ? "it" : "them") + " below.";
         photoStatus.textContent = text;
+        showUnlisted(unl);
         if (d.items.length) {
           var first = rows.filter(function (r) { return r.dataset.id === d.items[0].ingredient_id; })[0];
           if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });

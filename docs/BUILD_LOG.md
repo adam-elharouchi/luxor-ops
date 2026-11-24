@@ -351,3 +351,10 @@ After a walk-through on the phone, Adam asked for a batch of changes. All shippe
 - Home is rebuilt around what needs attention today ("Tuesday, Nov 24 / 2 things need you", then one row each: open shifts, swaps to approve, time-off requests, items to reorder, people missing availability) plus four shortcuts. Staff get the same layout with their own shortcuts.
 - Wording: removed the small uppercase labels and text arrows, shortened intro lines on Promotions, Count, Reorder, Variance, Recipes, Swaps and View as.
 - Checked at phone and desktop size and on the iPhone Simulator; 142 tests pass.
+
+## Step 12: counting things from a photo that aren't on the stock list, and locking the Supabase API
+
+- Count from photo now also counts what it sees that isn't on the stock list (e.g. "Sprite 12 oz can, 9"), instead of just naming it. Each one shows under the photo message with its name, count, unit and where it's kept, all editable, and an Add button. Add puts it on the stock list and into this count with the number filled in; a name already on the list is reused, not duplicated. Items the AI names that don't match the list now land here too instead of being dropped.
+- Adding an item from the count screen no longer needs a barcode (same route as adding from a scan).
+- migrations/0017_lock_down_supabase_api.sql: RLS on for every table with no policies, and all grants removed from Supabase's anon and authenticated roles (now and for future tables), so the public API keys can't read or change anything. The app connects as postgres and isn't affected. Also fixes the advisor warning on set_updated_at's search_path. Dry-run in a rolled-back transaction: API roles left with 0 grants, app queries still work.
+- Checked on the count page at phone size with the AI answer stubbed; 144 tests pass.
